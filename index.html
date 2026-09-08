@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermal Lab · 3D PINN</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>Thermal Lab <em>3D</em></strong>
+<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button></nav>
+<button id="save">↓ &nbsp; Export run</button></header>
+<main>
+<form id="settings">
+<div class="row"><h2>Experiment</h2><button type="reset" class="link">Reset</button></div>
+<h3>01 &nbsp; Solid geometry</h3>
+<label>Material<select id="material"><option>Steel</option><option>Aluminium</option><option>Copper</option><option>Concrete</option><option>Custom</option></select></label>
+<div class="triple" id="lengths"></div><div class="triple" id="props"></div>
+<small>k in W/(m·K) &nbsp; · &nbsp; ρ in kg/m³ &nbsp; · &nbsp; cₚ in J/(kg·K)</small>
+<h3>02 &nbsp; Thermal conditions</h3>
+<div class="pair" id="thermal"></div>
+<label>Heat source profile<select id="shape"><option value="offset">Off-centre heating</option><option value="focus">Focused core</option><option value="sine">Distributed sine</option></select></label>
+<small>All six faces stay at wall temperature.</small>
+<h3>03 &nbsp; PINN training</h3>
+<div class="pair"><label>Hidden units<select id="width"><option>8</option><option selected>16</option><option>24</option></select></label>
+<label>Sampling<select id="sampling"><option>Adaptive</option><option>Uniform</option></select></label></div>
+<button class="primary" id="run">Train & simulate</button>
+<small id="status" role="status"></small>
+</form>
+<form id="flowForm" hidden>
+<div class="row"><h2>Flow conditions</h2><button type="reset" class="link">Reset</button></div>
+<h3>01 &nbsp; Working fluid</h3>
+<label>Fluid<select id="fluidName"><option>Water</option><option>Air</option><option>Light oil</option><option>Glycol blend</option><option>Custom</option></select></label>
+<div class="pair" id="fprops"></div>
+<h3>02 &nbsp; Rectangular duct</h3>
+<div class="pair" id="fgeom"></div>
+<label>Mesh resolution<select id="mesh"><option value="12">Quick · 48 × 12 × 12</option><option value="20" selected>Standard · 80 × 20 × 20</option><option value="32">Fine · 128 × 32 × 32</option></select></label>
+<h3>03 &nbsp; Wall heat transfer</h3>
+<label>Boundary condition<select id="fbc"><option value="jacket">External jacket · all walls</option><option value="load">Heater · bottom only</option></select></label>
+<div class="pair" id="fshell"></div><div class="pair" id="fjacket"></div><div id="fheater" hidden></div>
+<div class="handoff"><small id="snapshot"></small><button type="button" id="transfer">Use solid heat as heater load</button>
+<small>Applies a steady bottom load from the selected instant. No feedback to the solid.</small></div>
+<button class="primary" id="solveFlow">Solve channel</button>
+<p id="fstatus" role="status"></p>
+<small>Steady laminar model · Constant properties · No phase change</small>
+</form>
+<section id="solidPage">
+<div class="row heading"><div><small class="eyebrow">TRANSIENT HEAT CONDUCTION</small><h1 id="title">Solid temperature</h1></div><span id="badge"></span></div>
+<div class="metrics" id="metrics"></div>
+<article>
+<div class="views">
+<div class="panel volume"><div class="row"><h2>3D cutaway</h2><select id="quantity" aria-label="Field"><option value="T">Temperature</option><option value="flux">Heat flux magnitude</option><option value="R">Absolute PDE residual</option></select></div>
+<canvas id="cube" aria-label="Rotatable cutaway of the solid"></canvas>
+<div id="legend"></div><div class="row"><small>Drag to rotate · Cut at probe</small><button class="link" id="home">Reset view</button></div></div>
+<div class="panel slice"><div class="row"><h2>Cross-section</h2><select id="plane" aria-label="Slice plane"><option>XY</option><option>XZ</option><option>YZ</option></select></div>
+<canvas id="map" aria-label="Interactive section with heat flow arrows"></canvas>
+<small>Click to move probe · Arrows show flow direction</small>
+<div id="sliders"></div></div>
+</div>
+<div class="panel timeline"><button id="play" aria-label="Play or pause">▶</button><input aria-label="Time" type="range" min="0" max="1000" value="450" id="time"><output id="clock"></output></div>
+<div class="panel"><h2>Whole-block heat balance</h2><div id="balance"></div>
+<small>Storage rate + outward heat flow − generated power = balance error. Energy is relative to the wall temperature.</small></div>
+<div class="views">
+<div class="panel"><div class="row"><h2>Probe temperature</h2><button class="link" id="csv">↓ Probe CSV</button></div><canvas id="curve"></canvas></div>
+<div class="panel"><div class="row"><h2>Heat flux vector</h2><button class="link" id="grid">↓ Field CSV</button></div><div id="vector"></div></div>
+</div>
+</article>
+<article hidden>
+<div class="panel"><h2>Endpoint comparison</h2><p id="explain"></p><div id="scores"></div>
+<p>Each row compares the PINN and a separate finite-difference simulation with the exact modal solution. Flux error uses the Euclidean norm of the vector difference. A dash indicates the explicit solver exceeded its work limit.</p></div>
+<div class="panel"><h2>Training loss · log₁₀ mean squared residual</h2><canvas id="loss"></canvas><p id="summary"></p></div>
+<div class="panel"><h2>What the model solves</h2>
+<p>ρcₚ ∂T/∂t = k∇²T + Q &nbsp; &nbsp; · &nbsp; &nbsp; q = −k∇T</p>
+<p>Spatial sine modes enforce constant wall temperature. A shared tanh neural network learns transient decay from the differential equation with a hard initial condition. Exact temperatures are used only for evaluation and synthetic sensor generation.</p>
+<p>These simulations assume a homogeneous rectangular block, constant properties and a steady heat source. Accuracy on this benchmark does not establish accuracy for a physical specimen.</p></div>
+</article>
+<article hidden>
+<div class="panel"><h2>Estimate thermal conductivity</h2><p>Set the sensor location in Simulator. Enter measurements for that location in seconds and °C, one pair per line. Density, heat capacity, source and initial conditions must be known.</p>
+<p id="location"></p><label>Time (s), temperature (°C)<textarea id="data" rows="8" placeholder="5, 71.42"></textarea></label>
+<div class="row"><button id="demo">Generate synthetic data</button><button class="primary" id="fit">Estimate k</button></div>
+<p id="estimate" role="status"></p><canvas id="fitplot" hidden></canvas></div>
+<div class="panel"><h2>Method and limits</h2><p>Bounded least squares searches 0.1–500 W/(m·K) using the trained PINN. A logarithmic scan brackets a candidate minimum for local refinement. A weak cooling signal, unknown heating or incorrect material properties can make estimates unreliable. Synthetic measurements use the analytical solution with deterministic simulated sensor noise.</p></div>
+</article>
+</section><section id="flowPage" hidden>
+<div class="row heading"><div><small class="eyebrow">MOMENTUM & ENERGY TRANSPORT</small><h1 id="ftitle">Channel flow</h1></div><span id="fbadge"></span></div>
+<div id="ftabs"><button class="active">3D channel</button><button>Design study</button><button>Heat exchanger</button></div>
+<div id="warning"></div>
+<div id="fmetrics" class="metrics"></div>
+<div class="fpane">
+<div class="panel volume">
+<div class="row"><h2>Axial cutaway</h2><div class="row"><button id="motion">Pause tracers</button><select id="fq" aria-label="Field"><option value="T">Temperature · °C</option><option value="v">Velocity · m/s</option><option value="p">Gauge pressure · Pa</option></select></div></div>
+<div id="scene"><canvas id="duct"></canvas><canvas id="particles"></canvas></div>
+<div id="flegend"></div><div class="row"><small>Flow along x · Vertical scale exaggerated · Tracers show relative speed</small><button id="flowCSV" class="link">↓ 3D field CSV</button></div>
+</div>
+<div class="views flowviews">
+<div class="panel"><div class="row"><h2>Transverse section</h2><small>Click to probe</small></div><canvas id="cross"></canvas><div id="fsliders"></div></div>
+<div class="panel"><div class="row"><h2>Bulk temperature · °C</h2><button id="bulkCSV" class="link">↓ CSV</button></div><canvas id="bulkPlot"></canvas><div id="fprobe"></div></div>
+</div>
+<div class="panel"><h2>Flow and energy audit</h2><div class="readings" id="audit"></div><p id="auditText"></p></div>
+</div>
+<div class="fpane" hidden>
+<div class="panel"><h2>Flow rate and pumping power</h2>
+<p>Each row solves the current channel at a different speed. Select a speed to apply it. The sweep uses a 48 × 12 × 12 mesh and stays below the model’s Reynolds limit.</p>
+<div class="row"><label>Maximum bulk outlet (°C)<input id="limitT" type="number" step="any" value="30"></label><label>Maximum pressure loss (Pa)<input id="limitP" type="number" step="any" value="100"></label><button id="search" class="primary">Find lowest power</button></div>
+<p id="optimum" role="status"></p><div class="scroll" id="sweep"></div><button class="link" id="sweepCSV">↓ Sweep CSV</button></div>
+<div class="panel"><h2>Grid refinement</h2><p>Compare the same operating point on three meshes. Pressure uses a rectangular-duct series reference. Temperature changes indicate mesh sensitivity.</p><div class="scroll" id="refine"></div></div>
+</div>
+<div class="fpane" hidden>
+<div class="panel"><h2>Recover heat from the channel outlet</h2><p id="supply"></p>
+<div class="hxgrid" id="hxInputs"><label>Arrangement<select id="layoutHX"><option>Counterflow</option><option>Parallel flow</option></select></label></div>
+<div id="hxStatus" role="status"></div>
+</div>
+<div id="hxResults"><div class="panel"><div class="row"><h2>Stream temperatures · °C</h2><small id="hxLegend"></small></div><canvas id="hxPlot"></canvas>
+<div class="readings" id="hxNumbers"></div><button class="link" id="hxCSV">↓ Temperature profiles</button></div>
+<div class="panel"><h2>Arrangement comparison</h2><div class="scroll" id="hxCompare"></div>
+<p>Required area uses the target hot outlet. A dash means the target is unreachable with finite area. The channel feeds this separate exchanger in one direction, with no recirculation.</p></div></div>
+</div>
+</section>
+</main>
+<script src="physics.js"></script><script src="render.js"></script><script src="app.js"></script><script src="fluids.js"></script><script src="flow-ui.js"></script></body></html>

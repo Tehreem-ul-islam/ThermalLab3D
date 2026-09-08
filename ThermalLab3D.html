@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermal Lab · 3D PINN</title><style>*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09111d;--panel:#101d2d;--line:#26384b;--dim:#9aafc4;--mint:#59e0cb}
+body{background:var(--bg);color:#eef5ff;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}
+header,.row,strong,nav,.timeline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--line);padding:0 3%;background:#0e1928;height:70px}
+strong{font-size:20px;letter-spacing:-.55px;gap:8px}
+svg,em,.link,.eyebrow{color:var(--mint)}
+em{font-style:normal;font-weight:500}
+button,select,input,textarea{font:inherit;font-size:13px;background:#0a1523;border:1px solid #31465c;border-radius:7px;color:inherit;padding:9px 11px;min-width:0}
+button,select,input[type=range],#map{cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}
+nav button,.link{background:none;border:none}
+nav button{color:var(--dim);height:70px;border-radius:0;font-weight:500}
+nav .active{color:var(--mint);box-shadow:inset 0 -2px var(--mint)}
+main{display:grid;grid-template-columns:278px minmax(0,1fr);max-width:1650px;margin:auto}
+form{padding:24px 20px;border-right:1px solid var(--line);background:#0c1725;min-height:calc(100vh - 70px)}
+h2,h1,h3,p{margin:0}
+h2{font-weight:600;font-size:16px;letter-spacing:-.25px}
+h3,.eyebrow{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1.45px}
+h3{color:#9cb3cb;margin:20px 0 14px;border-top:1px solid var(--line);padding-top:20px}
+h1{font-size:27px;letter-spacing:-.8px;margin-top:6px}
+label,small,p{font-size:12px;color:var(--dim);line-height:1.5}
+label{display:block;margin-bottom:12px}
+label :is(input,select,textarea){display:block;color:white;width:100%;margin-top:5px;padding:9px 7px}
+.triple,.pair,.metrics,.views{display:grid;gap:9px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pair{grid-template-columns:1fr 1fr}
+.primary{background:var(--mint);border:none;font-weight:650;color:#062827;padding:12px 20px}
+.primary:hover{background:#89f2e1}
+#run{width:100%;margin:6px 0 10px}
+section{padding:24px 3%;min-width:0}
+#badge{color:var(--mint);background:#102e31;padding:7px 12px;border-radius:20px;font-size:12px}
+.metrics{grid-template-columns:repeat(4,1fr);margin:20px 0 0}
+.metrics>div,.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px;min-width:0}
+b{display:block;font-weight:550;font-size:23px;letter-spacing:-.5px;margin-top:7px;font-variant-numeric:tabular-nums}
+b small{font-weight:400;letter-spacing:0}
+.views{grid-template-columns:1.5fr 1fr;gap:14px}
+.panel{margin-top:14px}
+.volume{background:radial-gradient(ellipse at center,#172e46,#0e1b2b 75%)}
+.panel select{font-size:12px;padding:6px 9px}
+canvas{display:block;width:100%;height:170px}
+[hidden]{display:none!important}
+#cube{height:326px;cursor:grab;touch-action:none}
+#map{height:220px;margin:8px 0}
+#legend{display:flex;gap:10px;align-items:center;font-size:12px;margin-bottom:7px}
+#legend i{flex:1;height:7px;border-radius:8px}
+.link{padding:3px;font-size:12px}
+#sliders{margin-top:14px}
+#sliders label{display:grid;grid-template-columns:14px 1fr 68px;align-items:center;gap:10px;margin:7px 0}
+input[type=range]{accent-color:var(--mint);width:100%;padding:0;margin:0}
+output{text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:#e0ebfa}
+#clock{min-width:115px}
+.timeline{padding:10px 16px}
+#play{color:var(--mint);width:38px}
+#vector .row,table{font:13px ui-monospace,monospace}
+#vector .row{margin-top:16px;color:#bfd1e3}
+p{font-size:14px;line-height:1.65;margin:14px 0}
+#scores{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;padding:12px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mint)}
+#loss,#fitplot{height:240px;margin-top:16px}
+textarea{font:14px/1.6 monospace}
+#estimate{color:var(--mint)}
+@media(max-width:1080px){.views{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:1fr 1fr}#cube{height:300px}.row{flex-wrap:wrap}}
+@media(max-width:930px){.views{grid-template-columns:1fr}#cube{height:320px}}
+@media(max-width:720px){main{display:flex;flex-direction:column}section{order:-1}form{min-height:auto}header{height:auto;flex-wrap:wrap;padding-top:15px}nav{order:3;width:100%}nav button{height:42px}.metrics>div,.panel{padding:12px}b{font-size:19px}h1{font-size:23px}.heading{gap:6px}#clock{min-width:90px}}
+#balance{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin:16px 0}
+#balance b{font-size:18px}
+#flowTab{color:#61dfcd;font-weight:650}
+#ftabs{display:flex;gap:5px;margin-top:18px;flex-wrap:wrap}
+#ftabs .active{background:#143d42;color:var(--mint);border-color:#338979}
+#fbadge{color:#64e2cb;font-size:13px}
+#solveFlow{width:100%}
+#warning:not(:empty),#hxStatus:not(:empty),#fstatus.error{background:#382a1c;color:#ffce89;padding:12px;border-radius:8px;margin-top:12px;line-height:1.5}
+#scene{position:relative}
+#duct,#particles{height:clamp(220px,25vw,350px)}
+#particles{position:absolute;inset:0;pointer-events:none}
+#flegend{display:flex;align-items:center;gap:10px;font-size:12px;margin:5px 0 12px}
+#flegend i{height:7px;border-radius:8px;flex:1}
+#cross{height:210px;cursor:crosshair}
+#fsliders label{display:grid;grid-template-columns:55px 1fr 80px;align-items:center;gap:6px;margin:6px 0}
+.flowviews{grid-template-columns:1fr 1.2fr}
+.readings,.hxgrid,#fprobe{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:15px;margin:18px 0}
+.readings b,#fprobe b{font-size:17px}
+.scroll{overflow:auto;margin:15px 0}
+#sweep tr.chosen{background:#123a40}
+#optimum{color:var(--mint)}
+#hxPlot{height:265px}
+#hxInputs{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1050px){.flowviews{grid-template-columns:1fr}#hxInputs{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){nav{gap:0}nav button{padding:6px;font-size:12px}#ftabs button{font-size:12px;padding:8px}#fmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#hxInputs{grid-template-columns:1fr 1fr}#flowForm{order:0}}
+.handoff{display:grid;gap:7px;margin:0 0 14px;padding-top:10px;border-top:1px solid var(--line)}
+#transfer{color:var(--mint)}
+#transfer:disabled{opacity:.45;cursor:default}
+</style></head>
+<body>
+<header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>Thermal Lab <em>3D</em></strong>
+<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button></nav>
+<button id="save">↓ &nbsp; Export run</button></header>
+<main>
+<form id="settings">
+<div class="row"><h2>Experiment</h2><button type="reset" class="link">Reset</button></div>
+<h3>01 &nbsp; Solid geometry</h3>
+<label>Material<select id="material"><option>Steel</option><option>Aluminium</option><option>Copper</option><option>Concrete</option><option>Custom</option></select></label>
+<div class="triple" id="lengths"></div><div class="triple" id="props"></div>
+<small>k in W/(m·K) &nbsp; · &nbsp; ρ in kg/m³ &nbsp; · &nbsp; cₚ in J/(kg·K)</small>
+<h3>02 &nbsp; Thermal conditions</h3>
+<div class="pair" id="thermal"></div>
+<label>Heat source profile<select id="shape"><option value="offset">Off-centre heating</option><option value="focus">Focused core</option><option value="sine">Distributed sine</option></select></label>
+<small>All six faces stay at wall temperature.</small>
+<h3>03 &nbsp; PINN training</h3>
+<div class="pair"><label>Hidden units<select id="width"><option>8</option><option selected>16</option><option>24</option></select></label>
+<label>Sampling<select id="sampling"><option>Adaptive</option><option>Uniform</option></select></label></div>
+<button class="primary" id="run">Train & simulate</button>
+<small id="status" role="status"></small>
+</form>
+<form id="flowForm" hidden>
+<div class="row"><h2>Flow conditions</h2><button type="reset" class="link">Reset</button></div>
+<h3>01 &nbsp; Working fluid</h3>
+<label>Fluid<select id="fluidName"><option>Water</option><option>Air</option><option>Light oil</option><option>Glycol blend</option><option>Custom</option></select></label>
+<div class="pair" id="fprops"></div>
+<h3>02 &nbsp; Rectangular duct</h3>
+<div class="pair" id="fgeom"></div>
+<label>Mesh resolution<select id="mesh"><option value="12">Quick · 48 × 12 × 12</option><option value="20" selected>Standard · 80 × 20 × 20</option><option value="32">Fine · 128 × 32 × 32</option></select></label>
+<h3>03 &nbsp; Wall heat transfer</h3>
+<label>Boundary condition<select id="fbc"><option value="jacket">External jacket · all walls</option><option value="load">Heater · bottom only</option></select></label>
+<div class="pair" id="fshell"></div><div class="pair" id="fjacket"></div><div id="fheater" hidden></div>
+<div class="handoff"><small id="snapshot"></small><button type="button" id="transfer">Use solid heat as heater load</button>
+<small>Applies a steady bottom load from the selected instant. No feedback to the solid.</small></div>
+<button class="primary" id="solveFlow">Solve channel</button>
+<p id="fstatus" role="status"></p>
+<small>Steady laminar model · Constant properties · No phase change</small>
+</form>
+<section id="solidPage">
+<div class="row heading"><div><small class="eyebrow">TRANSIENT HEAT CONDUCTION</small><h1 id="title">Solid temperature</h1></div><span id="badge"></span></div>
+<div class="metrics" id="metrics"></div>
+<article>
+<div class="views">
+<div class="panel volume"><div class="row"><h2>3D cutaway</h2><select id="quantity" aria-label="Field"><option value="T">Temperature</option><option value="flux">Heat flux magnitude</option><option value="R">Absolute PDE residual</option></select></div>
+<canvas id="cube" aria-label="Rotatable cutaway of the solid"></canvas>
+<div id="legend"></div><div class="row"><small>Drag to rotate · Cut at probe</small><button class="link" id="home">Reset view</button></div></div>
+<div class="panel slice"><div class="row"><h2>Cross-section</h2><select id="plane" aria-label="Slice plane"><option>XY</option><option>XZ</option><option>YZ</option></select></div>
+<canvas id="map" aria-label="Interactive section with heat flow arrows"></canvas>
+<small>Click to move probe · Arrows show flow direction</small>
+<div id="sliders"></div></div>
+</div>
+<div class="panel timeline"><button id="play" aria-label="Play or pause">▶</button><input aria-label="Time" type="range" min="0" max="1000" value="450" id="time"><output id="clock"></output></div>
+<div class="panel"><h2>Whole-block heat balance</h2><div id="balance"></div>
+<small>Storage rate + outward heat flow − generated power = balance error. Energy is relative to the wall temperature.</small></div>
+<div class="views">
+<div class="panel"><div class="row"><h2>Probe temperature</h2><button class="link" id="csv">↓ Probe CSV</button></div><canvas id="curve"></canvas></div>
+<div class="panel"><div class="row"><h2>Heat flux vector</h2><button class="link" id="grid">↓ Field CSV</button></div><div id="vector"></div></div>
+</div>
+</article>
+<article hidden>
+<div class="panel"><h2>Endpoint comparison</h2><p id="explain"></p><div id="scores"></div>
+<p>Each row compares the PINN and a separate finite-difference simulation with the exact modal solution. Flux error uses the Euclidean norm of the vector difference. A dash indicates the explicit solver exceeded its work limit.</p></div>
+<div class="panel"><h2>Training loss · log₁₀ mean squared residual</h2><canvas id="loss"></canvas><p id="summary"></p></div>
+<div class="panel"><h2>What the model solves</h2>
+<p>ρcₚ ∂T/∂t = k∇²T + Q &nbsp; &nbsp; · &nbsp; &nbsp; q = −k∇T</p>
+<p>Spatial sine modes enforce constant wall temperature. A shared tanh neural network learns transient decay from the differential equation with a hard initial condition. Exact temperatures are used only for evaluation and synthetic sensor generation.</p>
+<p>These simulations assume a homogeneous rectangular block, constant properties and a steady heat source. Accuracy on this benchmark does not establish accuracy for a physical specimen.</p></div>
+</article>
+<article hidden>
+<div class="panel"><h2>Estimate thermal conductivity</h2><p>Set the sensor location in Simulator. Enter measurements for that location in seconds and °C, one pair per line. Density, heat capacity, source and initial conditions must be known.</p>
+<p id="location"></p><label>Time (s), temperature (°C)<textarea id="data" rows="8" placeholder="5, 71.42"></textarea></label>
+<div class="row"><button id="demo">Generate synthetic data</button><button class="primary" id="fit">Estimate k</button></div>
+<p id="estimate" role="status"></p><canvas id="fitplot" hidden></canvas></div>
+<div class="panel"><h2>Method and limits</h2><p>Bounded least squares searches 0.1–500 W/(m·K) using the trained PINN. A logarithmic scan brackets a candidate minimum for local refinement. A weak cooling signal, unknown heating or incorrect material properties can make estimates unreliable. Synthetic measurements use the analytical solution with deterministic simulated sensor noise.</p></div>
+</article>
+</section><section id="flowPage" hidden>
+<div class="row heading"><div><small class="eyebrow">MOMENTUM & ENERGY TRANSPORT</small><h1 id="ftitle">Channel flow</h1></div><span id="fbadge"></span></div>
+<div id="ftabs"><button class="active">3D channel</button><button>Design study</button><button>Heat exchanger</button></div>
+<div id="warning"></div>
+<div id="fmetrics" class="metrics"></div>
+<div class="fpane">
+<div class="panel volume">
+<div class="row"><h2>Axial cutaway</h2><div class="row"><button id="motion">Pause tracers</button><select id="fq" aria-label="Field"><option value="T">Temperature · °C</option><option value="v">Velocity · m/s</option><option value="p">Gauge pressure · Pa</option></select></div></div>
+<div id="scene"><canvas id="duct"></canvas><canvas id="particles"></canvas></div>
+<div id="flegend"></div><div class="row"><small>Flow along x · Vertical scale exaggerated · Tracers show relative speed</small><button id="flowCSV" class="link">↓ 3D field CSV</button></div>
+</div>
+<div class="views flowviews">
+<div class="panel"><div class="row"><h2>Transverse section</h2><small>Click to probe</small></div><canvas id="cross"></canvas><div id="fsliders"></div></div>
+<div class="panel"><div class="row"><h2>Bulk temperature · °C</h2><button id="bulkCSV" class="link">↓ CSV</button></div><canvas id="bulkPlot"></canvas><div id="fprobe"></div></div>
+</div>
+<div class="panel"><h2>Flow and energy audit</h2><div class="readings" id="audit"></div><p id="auditText"></p></div>
+</div>
+<div class="fpane" hidden>
+<div class="panel"><h2>Flow rate and pumping power</h2>
+<p>Each row solves the current channel at a different speed. Select a speed to apply it. The sweep uses a 48 × 12 × 12 mesh and stays below the model’s Reynolds limit.</p>
+<div class="row"><label>Maximum bulk outlet (°C)<input id="limitT" type="number" step="any" value="30"></label><label>Maximum pressure loss (Pa)<input id="limitP" type="number" step="any" value="100"></label><button id="search" class="primary">Find lowest power</button></div>
+<p id="optimum" role="status"></p><div class="scroll" id="sweep"></div><button class="link" id="sweepCSV">↓ Sweep CSV</button></div>
+<div class="panel"><h2>Grid refinement</h2><p>Compare the same operating point on three meshes. Pressure uses a rectangular-duct series reference. Temperature changes indicate mesh sensitivity.</p><div class="scroll" id="refine"></div></div>
+</div>
+<div class="fpane" hidden>
+<div class="panel"><h2>Recover heat from the channel outlet</h2><p id="supply"></p>
+<div class="hxgrid" id="hxInputs"><label>Arrangement<select id="layoutHX"><option>Counterflow</option><option>Parallel flow</option></select></label></div>
+<div id="hxStatus" role="status"></div>
+</div>
+<div id="hxResults"><div class="panel"><div class="row"><h2>Stream temperatures · °C</h2><small id="hxLegend"></small></div><canvas id="hxPlot"></canvas>
+<div class="readings" id="hxNumbers"></div><button class="link" id="hxCSV">↓ Temperature profiles</button></div>
+<div class="panel"><h2>Arrangement comparison</h2><div class="scroll" id="hxCompare"></div>
+<p>Required area uses the target hot outlet. A dash means the target is unreachable with finite area. The channel feeds this separate exchanger in one direction, with no recirculation.</p></div></div>
+</div>
+</section>
+</main>
+<script>// SI units throughout. The same code runs in Node for experiments and in the browser.
+const Thermal = (() => {
+  const pi = Math.PI
+  const defaults = {L:[0.12,0.09,0.08], k:45, rho:7850, cp:470,
+    wall:20, rise:60, power:4e6, shape:'offset', duration:60, width:16, adaptive:true}
+
+  // One-hidden-layer tanh network. u maps [0,infinity) to [0,1).
+  // Hard trial function f=(1-u)*(1+NN(u)-NN(0)).
+  function evaluate(net,z,gradient=false) {
+    const v=1/(1+z), u=z*v
+    let h=1, dh=0
+    const jac=[]
+    for (const [w,a,b] of net) {
+      const t=Math.tanh(a*u+b), t0=Math.tanh(b)
+      const d=1-t*t, base=t-t0
+      h+=w*base
+      dh+=w*a*d
+      // Residual r = v*u*h + v^3*dh/du. Jacobian w.r.t. (w,a,b).
+      if(gradient) jac.push(
+        v*u*base+v**3*a*d,
+        w*(v*u*u*d+v**3*d*(1-2*t*a*u)),
+        w*(v*u*(d-1+t0*t0)-2*v**3*a*t*d))
+    }
+    return {f:v*h,r:v*u*h+v**3*dh,jac}
+  }
+
+  // Cholesky solve of the damped Gauss-Newton system.
+  function solve(A,b) {
+    const n=b.length
+    for(let i=0;i<n;i++) {
+      for(let j=0;j<=i;j++) {
+        let x=A[i][j]
+        for(let k=0;k<j;k++) x-=A[i][k]*A[j][k]
+        A[i][j]=i===j?Math.sqrt(x):x/A[j][j]
+      }
+      for(let j=0;j<i;j++) b[i]-=A[i][j]*b[j]
+      b[i]/=A[i][i]
+    }
+    for(let i=n-1;i>=0;i--) {
+      for(let j=i+1;j<n;j++) b[i]-=A[j][i]*b[j]
+      b[i]/=A[i][i]
+    }
+    return b
+  }
+
+  function train(width=16,adaptive=true) {
+    let net=Array.from({length:width},(_,i)=>{
+      const a=2+4*((i*7)%11)/10
+      return [0,a,-a*(i+.5)/width]
+    })
+    const samples=n=>Array.from({length:n},(_,i)=>i/(n-i))
+    const points=samples(96), pool=samples(511)
+    const loss=model=>points.reduce((s,z)=>s+evaluate(model,z).r**2,0)/points.length
+    const history=[loss(net)], n=3*width
+    let damping=1e-5
+    for(let step=0;step<120;step++) {
+      if(step===55) {
+        const extra=adaptive?pool.map(z=>[z,Math.abs(evaluate(net,z).r)])
+          .sort((a,b)=>b[1]-a[1]).slice(0,32).map(p=>p[0]):
+          Array.from({length:32},(_,i)=>(i+.5)/(31.5-i))
+        points.push(...extra)
+      }
+      const A=Array.from({length:n},()=>new Float64Array(n)), b=new Float64Array(n)
+      for(const z of points) {
+        const {r,jac}=evaluate(net,z,true)
+        for(let i=0;i<n;i++) {
+          b[i]-=jac[i]*r
+          for(let j=0;j<=i;j++) A[i][j]+=jac[i]*jac[j]
+        }
+      }
+      for(let i=0;i<n;i++) A[i][i]+=damping
+      const delta=solve(A,b)
+      const candidate=net.map((row,i)=>row.map((x,j)=>x+delta[3*i+j]))
+      if(loss(candidate)<loss(net)) {
+        net=candidate
+        damping=Math.max(1e-14,damping*.4)
+      } else damping*=8
+      history.push(loss(net))
+    }
+    const held=Array.from({length:500},(_,i)=>evaluate(net,(i+.5)/(499.5-i)).r)
+    return {net,history,rms:Math.sqrt(held.reduce((s,r)=>s+r*r,0)/held.length)}
+  }
+
+  function modes(c) {
+    const basis=c.shape==='focus'?[[1,.75],[3,-.25]]:
+      c.shape==='offset'?[[1,1],[2,.4]]:[[1,1]]
+    const out=[]
+    for(const [i,a] of basis) for(const [j,b] of basis) for(const [l,d] of basis) {
+      const wave=[i,j,l].map((x,p)=>x*pi/c.L[p])
+      const lambda=c.k/(c.rho*c.cp)*wave.reduce((s,x)=>s+x*x,0)
+      out.push({wave,lambda,initial:i+j+l===3?c.rise:0,source:c.power*a*b*d})
+    }
+    return out
+  }
+
+  function field(c,net,time) {
+    const terms=modes(c).map(m=>{
+      const steady=m.source/(c.rho*c.cp*m.lambda)
+      const z=m.lambda*time
+      const {f,r}=net?evaluate(net,z):{f:Math.exp(-z),r:0}
+      return {...m,amp:steady+(m.initial-steady)*f,
+        residual:(m.initial-steady)*m.lambda*r}
+    })
+    return (x,y,z)=>{
+      let T=c.wall,qx=0,qy=0,qz=0,R=0,Q=0
+      for(const m of terms) {
+        const [a,b,d]=m.wave, sx=Math.sin(a*x),sy=Math.sin(b*y),sz=Math.sin(d*z)
+        const phi=sx*sy*sz, scale=-c.k*m.amp
+        T+=m.amp*phi
+        qx+=scale*a*Math.cos(a*x)*sy*sz
+        qy+=scale*b*sx*Math.cos(b*y)*sz
+        qz+=scale*d*sx*sy*Math.cos(d*z)
+        R+=m.residual*phi
+        Q+=m.source*phi
+      }
+      return {T,qx,qy,qz,R,Q,flux:Math.hypot(qx,qy,qz)}
+    }
+  }
+
+  // Integrate modal temperature over volume and Fourier flux over all six faces.
+  function balance(c,net,time) {
+    let energy=0,input=0,out=0,storage=0
+    const capacity=c.rho*c.cp
+    for(const m of modes(c)) {
+      const integrals=m.wave.map((w,i)=>(1-Math.cos(w*c.L[i]))/w)
+      const volume=integrals.reduce((a,b)=>a*b)
+      const steady=m.source/(capacity*m.lambda)
+      const {f,r}=evaluate(net,m.lambda*time)
+      const amp=steady+(m.initial-steady)*f
+      energy+=capacity*amp*volume
+      input+=m.source*volume
+      storage+=capacity*volume*(m.initial-steady)*m.lambda*(r-f)
+      m.wave.forEach((w,i)=>{
+        out+=c.k*amp*w*(1-Math.cos(w*c.L[i]))*integrals[(i+1)%3]*integrals[(i+2)%3]
+      })
+    }
+    return {energy,input,out,storage,imbalance:storage+out-input}
+  }
+
+  // Independent seven-point finite differences and forward Euler, zero excess on walls.
+  function finite(c,N) {
+    const n=N+1, strides=[n*n,n,1], size=n**3
+    const rates=c.L.map(l=>c.k/(c.rho*c.cp)*(N/l)**2)
+    const steps=Math.max(1,Math.ceil(c.duration*rates.reduce((a,b)=>a+b)/.45))
+    if(steps*N**3>6e7) return null
+    const dt=c.duration/steps, [a,b,d]=rates.map(v=>v*dt)
+    let U=new Float64Array(size), V=U.slice(), S=U.slice()
+    const shape=x=>c.shape==='focus'?Math.sin(x)**3:
+      Math.sin(x)*(c.shape==='offset'?1+.8*Math.cos(x):1)
+    for(let i=1;i<N;i++) for(let j=1;j<N;j++) for(let k=1;k<N;k++) {
+      const p=i*n*n+j*n+k,x=i*pi/N,y=j*pi/N,z=k*pi/N
+      U[p]=c.rise*Math.sin(x)*Math.sin(y)*Math.sin(z)
+      S[p]=dt*c.power*shape(x)*shape(y)*shape(z)/(c.rho*c.cp)
+    }
+    const mid=1-2*(a+b+d)
+    for(let step=0;step<steps;step++) {
+      for(let i=1;i<N;i++) for(let j=1;j<N;j++) {
+        let p=i*n*n+j*n+1
+        for(let k=1;k<N;k++,p++) V[p]=mid*U[p]+S[p]+a*(U[p-n*n]+U[p+n*n])+
+          b*(U[p-n]+U[p+n])+d*(U[p-1]+U[p+1])
+      }
+      ;[U,V]=[V,U]
+    }
+    return {steps,at:(i,j,k)=>U[i*strides[0]+j*n+k]+c.wall}
+  }
+
+  function validate(c,net,N=12) {
+    const fd=finite(c,N), exact=field(c,null,c.duration), predict=field(c,net,c.duration)
+    let mse=0,fdm=0,max=0,flux=0,count=0
+    for(let i=1;i<N;i++) for(let j=1;j<N;j++) for(let k=1;k<N;k++) {
+      const p=[i,j,k].map((v,a)=>v*c.L[a]/N), ref=exact(...p), val=predict(...p)
+      const error=Math.abs(val.T-ref.T)
+      mse+=error**2
+      flux+=(val.qx-ref.qx)**2+(val.qy-ref.qy)**2+(val.qz-ref.qz)**2
+      max=Math.max(max,error)
+      if(fd) fdm+=(fd.at(i,j,k)-ref.T)**2
+      count++
+    }
+    return {N,count,rmse:Math.sqrt(mse/count),max,fluxRMSE:Math.sqrt(flux/count),
+      fdRMSE:fd?Math.sqrt(fdm/count):null,steps:fd?.steps}
+  }
+
+  // Bounded scalar least squares for conductivity from a fixed sensor.
+  function infer(c,net,p,rows) {
+    const mse=k=>rows.reduce((s,[time,T])=>s+(field({...c,k},net,time)(...p).T-T)**2,0)/rows.length
+    let lo=.1,hi=500
+    if(Math.abs(mse(lo)-mse(hi))<1e-10 && Math.abs(mse(lo)-mse(20))<1e-10)
+      throw Error('Sensor has no sensitivity. Choose an interior point and positive times.')
+    // Bracket the best sampled minimum before local refinement.
+    const grid=Array.from({length:81},(_,i)=>lo*(hi/lo)**(i/80))
+    const errors=grid.map(mse)
+    const best=errors.indexOf(Math.min(...errors))
+    lo=grid[Math.max(0,best-1)]
+    hi=grid[Math.min(80,best+1)]
+    for(let i=0;i<60;i++) {
+      const a=(2*lo+hi)/3,b=(lo+2*hi)/3
+      if(mse(a)<mse(b)) hi=b
+      else lo=a
+    }
+    const k=(lo+hi)/2
+    return {k,rmse:Math.sqrt(mse(k))}
+  }
+  return {solve,defaults,balance,evaluate,train,modes,field,finite,validate,infer}
+})()
+if(typeof module!=='undefined') module.exports=Thermal
+</script><script>const $=id=>document.getElementById(id)
+const palette=['#182d73','#2158b9','#188cd3','#28c9c4','#b9e788','#ffdd52','#ff9235','#f34a35','#a81643']
+function rgb(t){
+  const x=Math.min(.999999,Math.max(0,t))*(palette.length-1), i=Math.floor(x)
+  return [1,3,5].map(k=>{
+    const a=parseInt(palette[i].slice(k,k+2),16),b=parseInt(palette[i+1].slice(k,k+2),16)
+    return a+(b-a)*(x-i)
+  })
+}
+function canvas(id){
+  const el=$(id),w=el.clientWidth,h=el.clientHeight
+  el.width=w*2
+  el.height=h*2
+  const ctx=el.getContext('2d')
+  ctx.scale(2,2)
+  ctx.font='11px -apple-system, sans-serif'
+  ctx.fillStyle='#bacde1'
+  return {ctx,w,h}
+}
+function line(ctx,a,b,color,width=1){
+  ctx.strokeStyle=color
+  ctx.lineWidth=width
+  ctx.beginPath()
+  ctx.moveTo(...a)
+  ctx.lineTo(...b)
+  ctx.stroke()
+}
+function valueAt(v){return Math.abs(v[$('quantity').value])}
+function texture(sample,range,n){
+  const el=document.createElement('canvas')
+  el.width=el.height=n
+  const ctx=el.getContext('2d'), img=ctx.createImageData(n,n)
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    const t=(valueAt(sample(i/(n-1),j/(n-1)))-range[0])/(range[1]-range[0])
+    img.data.set([...rgb(t),255],4*(j*n+i))
+  }
+  ctx.putImageData(img,0,0)
+  return el
+}
+let yaw=.68,pitch=.53,drag,hit
+function solid(L,P,F,range){
+  const {ctx,w,h}=canvas('cube')
+  const a=Math.cos(yaw),b=Math.sin(yaw),s=Math.sin(pitch),c=Math.cos(pitch)
+  const W=L[0]*a+L[1]*b,H=(L[0]*b+L[1]*a)*s+L[2]*c
+  const scale=Math.min((w-55)/W,(h-48)/H)
+  function project(p){
+    const [x,y,z]=p.map((v,i)=>(v-L[i]/2)*scale)
+    return [w/2+a*x-b*y,h/2+s*(b*x+a*y)-c*z]
+  }
+  // Remove the octant nearest the observer. Map each planar face affinely.
+  function face(axis,level,u0,u1,v0,v1,inside){
+    const i=(axis+1)%3,j=(axis+2)%3
+    if(u1<=u0||v1<=v0)return
+    function xyz(u,v){
+      const p=[]
+      p[axis]=level
+      p[i]=u0+(u1-u0)*u
+      p[j]=v0+(v1-v0)*v
+      return p
+    }
+    const A=project(xyz(0,0)),B=project(xyz(1,0)),C=project(xyz(0,1))
+    ctx.save()
+    ctx.transform(B[0]-A[0],B[1]-A[1],C[0]-A[0],C[1]-A[1],...A)
+    if(inside||$('quantity').value==='flux'){
+      ctx.drawImage(texture((u,v)=>F(...xyz(u,v)),range,inside?78:36),0,0,1,1)
+    }else{
+      ctx.fillStyle=palette[0]
+      ctx.fillRect(0,0,1,1)
+    }
+    ctx.fillStyle='rgba(0,10,40,'+[.15,.04,0][axis]+')'
+    ctx.fillRect(0,0,1,1)
+    ctx.restore()
+    for(let k=0;k<=10;k++){
+      const color=k===0||k===10?'#dfedff70':'#e3f4ff22'
+      line(ctx,project(xyz(k/10,0)),project(xyz(k/10,1)),color,.65)
+      line(ctx,project(xyz(0,k/10)),project(xyz(1,k/10)),color,.65)
+    }
+  }
+  for(let d=0;d<3;d++){
+    const i=(d+1)%3,j=(d+2)%3
+    face(d,L[d],0,P[i],0,L[j],false)
+    face(d,L[d],P[i],L[i],0,P[j],false)
+    face(d,P[d],P[i],L[i],P[j],L[j],true)
+  }
+  ctx.setLineDash([4,4])
+  for(let i=0;i<3;i++){
+    const p=L.slice()
+    p[i]=P[i]
+    line(ctx,project(p),project(L),'#c4dafa99')
+  }
+  ctx.setLineDash([])
+  const [x,y]=project(P)
+  ctx.beginPath()
+  ctx.arc(x,y,4.5,0,Math.PI*2)
+  ctx.fillStyle='#071528'
+  ctx.fill()
+  ctx.strokeStyle='white'
+  ctx.lineWidth=2
+  ctx.stroke()
+  ctx.fillStyle='#d5e6ff'
+  ctx.textAlign='center'
+  for(let i=0;i<3;i++){
+    const p=[0,0,0]
+    p[i]=L[i]
+    const [x,y]=project(p)
+    ctx.fillText('XYZ'[i],[x+13,x-13,x][i],[y,y,y-9][i])
+  }
+}
+function sectionMap(L,P,F,range){
+  const {ctx,w,h}=canvas('map')
+  const [i,j]=[...$('plane').value].map(ch=>'XYZ'.indexOf(ch))
+  const scale=Math.min((w-48)/L[i],(h-32)/L[j]),W=scale*L[i],H=scale*L[j]
+  const x=(w-W)/2+8,y=(h-H)/2-6
+  function sample(u,v){
+    const p=P.slice()
+    p[i]=u*L[i]
+    p[j]=(1-v)*L[j]
+    return F(...p)
+  }
+  hit={x,y,W,H,i,j}
+  ctx.drawImage(texture(sample,range,110),x,y,W,H)
+  ctx.strokeStyle='#b4ccea'
+  ctx.strokeRect(x,y,W,H)
+  for(let u=.1;u<.95;u+=.1)for(let v=.1;v<.95;v+=.1){
+    const f=sample(u,v),q=[f.qx,f.qy,f.qz]
+    if(Math.hypot(q[i],q[j])<1e-6) continue
+    ctx.save()
+    ctx.translate(x+u*W,y+v*H)
+    ctx.rotate(Math.atan2(-q[j],q[i]))
+    ctx.scale(Math.min(W,H)/190,Math.min(W,H)/190)
+    for(const start of [[-5,0],[1,-3],[1,3]])line(ctx,start,[5,0],'#071225a8',1.4)
+    ctx.restore()
+  }
+  const X=x+W*P[i]/L[i],Y=y+H*(1-P[j]/L[j])
+  line(ctx,[X,y],[X,y+H],'#ffffffbb')
+  line(ctx,[x,Y],[x+W,Y],'#ffffffbb')
+  ctx.beginPath()
+  ctx.arc(X,Y,5,0,2*Math.PI)
+  ctx.fillStyle='#08192e'
+  ctx.fill()
+  ctx.strokeStyle='white'
+  ctx.stroke()
+  ctx.textAlign='center'
+  ctx.fillStyle='#c6dcf2'
+  ctx.fillText('XYZ'[i]+' · '+Math.round(L[i]*1000)+' mm',x+W/2,y+H+16)
+  ctx.translate(x-10,y+H/2)
+  ctx.rotate(-Math.PI/2)
+  ctx.fillText('XYZ'[j]+' · '+Math.round(L[j]*1000)+' mm',0,0)
+}
+function plot(id,series,end,unit,marker=null,dots=[]){
+  const {ctx,w,h}=canvas(id)
+  const ys=series.concat(dots.map(p=>p[1]))
+  const min=Math.min(...ys),max=Math.max(...ys),span=max-min||1
+  const X=t=>55+(w-80)*t/end,Y=v=>h-28-(h-50)*(v-min)/span
+  ctx.textAlign='right'
+  for(let i=0;i<=4;i++){
+    const v=min+span*i/4
+    line(ctx,[X(0),Y(v)],[X(end),Y(v)],'#2a4053')
+    ctx.fillText(Number(v.toPrecision(4)),49,Y(v)+4)
+  }
+  ctx.textAlign='center'
+  for(let i=0;i<=4;i++) ctx.fillText(+(end*i/4).toFixed(2)+' '+unit,X(end*i/4),h-7)
+  for(let i=1;i<series.length;i++) line(ctx,[X(end*(i-1)/(series.length-1)),Y(series[i-1])],
+    [X(end*i/(series.length-1)),Y(series[i])],'#59e0cb',2)
+  if(marker!==null)line(ctx,[X(marker),15],[X(marker),h-28],'#ffbf57')
+  ctx.fillStyle='#ffbf57'
+  for(const [t,v] of dots){
+    ctx.beginPath()
+    ctx.arc(X(t),Y(v),3,0,2*Math.PI)
+    ctx.fill()
+  }
+}
+</script><script>const materials={Steel:[45,7850,470],Aluminium:[205,2700,900],Copper:[400,8960,385],Concrete:[1.7,2300,880]}
+const axes=['X','Y','Z']
+function input(group,id,label,value,min,max){
+  $(group).insertAdjacentHTML('beforeend',`<label>${label}<input required type="number" step="any" id="${id}" min="${min}" max="${max}" value="${value}"></label>`)
+}
+axes.forEach((name,i)=>{
+  input('lengths','L'+i,name+' (mm)',[120,90,80][i],10,1000)
+  $('sliders').insertAdjacentHTML('beforeend',`<label>${name}<input id="p${i}" type="range" min="0" max="1000" value="400"><output id="s${i}"></output></label>`)
+})
+const props=['k','rho','cp']
+props.forEach((id,i)=>{
+  input('props',id,['k','ρ','cₚ'][i],materials.Steel[i],[.1,100,100][i],[500,25000,6000][i])
+  $(id).oninput=()=>$('material').value='Custom'
+})
+$('material').onchange=()=>{
+  const values=materials[$('material').value]
+  if(values) props.forEach((id,i)=>$(id).value=values[i])
+}
+input('thermal','wall','Wall (°C)',20,-100,1000)
+input('thermal','rise','Initial rise (K)',60,0,1000)
+input('thermal','power','Source (MW/m³)',4,0,100)
+input('thermal','duration','Duration (s)',60,.01,86400)
+let c,model,checks,tab=0,timer,range,fitResult
+const num=id=>Number($(id).value)
+const exp=x=>x.toExponential(2)
+const point=()=>c.L.map((l,i)=>l*num('p'+i)/1000)
+const seconds=()=>c.duration*num('time')/1000
+const predict=(t,p=point())=>Thermal.field(c,model.net,t)(...p)
+const series=(end,fn)=>Array.from({length:101},(_,i)=>fn(i*end/100))
+function stop(){
+  clearInterval(timer)
+  timer=null
+  $('play').textContent='▶'
+}
+function clearFit(){
+  if($('data').dataset.synthetic){$('data').value='';delete $('data').dataset.synthetic}
+  fitResult=null
+  $('estimate').textContent=''
+  $('fitplot').hidden=true
+}
+function run(){
+  stop()
+  clearFit()
+  c={L:axes.map((_,i)=>num('L'+i)/1000),k:num('k'),rho:num('rho'),cp:num('cp'),
+    material:$('material').value,wall:num('wall'),rise:num('rise'),power:num('power')*1e6,
+    shape:$('shape').value,duration:num('duration'),width:num('width'),adaptive:$('sampling').value==='Adaptive'}
+  model=Thermal.train(c.width,c.adaptive)
+  checks=[8,12,20].map(n=>Thermal.validate(c,model.net,n))
+  $('status').textContent='Trained locally · 120 optimizer steps'
+  $('badge').textContent='●  '+c.material+' · '+c.L.map(x=>+(x*1000).toFixed(2)).join(' × ')+' mm'
+  $('explain').textContent='At '+c.duration+' s, errors are measured at every interior grid node. N is the number of intervals per axis.'
+  $('scores').innerHTML='<table><tr><th>N</th><th>Points</th><th>PINN RMSE (K)</th><th>Max (K)</th><th>Flux RMSE (W/m²)</th><th>FD RMSE (K)</th><th>Steps</th></tr>'+
+    checks.map(v=>`<tr><td>${v.N}</td><td>${v.count}</td><td>${exp(v.rmse)}</td><td>${exp(v.max)}</td><td>${exp(v.fluxRMSE)}</td><td>${v.fdRMSE==null?'—':exp(v.fdRMSE)}</td><td>${v.steps||'—'}</td></tr>`).join('')+'</table>'
+  $('summary').textContent=`Held-out dimensionless residual RMS = ${exp(model.rms)} on 500 points. After 55 steps, 32 ${c.adaptive?'high-residual':'uniform'} points join the original 96. The training objective changes at this step.`
+  draw()
+}
+function draw(){
+  if(tab===3)return
+  const P=point(),t=seconds(),F=Thermal.field(c,model.net,t),v=F(...P)
+  const metric=(name,x,unit)=>`<div><small>${name}</small><b>${x} <small>${unit}</small></b></div>`
+  $('metrics').innerHTML=metric('Probe temperature',v.T.toFixed(2),'°C')+
+    metric('Heat flux magnitude',(v.flux/1000).toFixed(2),'kW/m²')+
+    metric('Thermal diffusivity',exp(c.k/(c.rho*c.cp)),'m²/s')+
+    metric('Final PINN RMSE',exp(checks[2].rmse),'K')
+  if(tab===1)return plot('loss',model.history.map(x=>Math.log10(Math.max(x,1e-30))),120,'',55)
+  if(tab===2){
+    $('location').textContent='Probe (x, y, z) = ('+P.map(x=>(x*1000).toFixed(1)).join(', ')+') mm'
+    if(fitResult)drawFit()
+    return
+  }
+  const B=Thermal.balance(c,model.net,t)
+  $('balance').innerHTML=metric('Generated',B.input.toFixed(2),'W')+
+    metric('Outward flow',B.out.toFixed(2),'W')+metric('Storage rate',B.storage.toFixed(2),'W')+
+    metric('Balance error',exp(B.imbalance),'W')+metric('Stored energy',(B.energy/1000).toFixed(2),'kJ')
+  const q=$('quantity').value
+  let low=q==='T'?c.wall:0,high=low
+  for(let i=0;i<=10;i++)for(let j=0;j<=10;j++)for(let k=0;k<=10;k++){
+    const m=valueAt(F(i*c.L[0]/10,j*c.L[1]/10,k*c.L[2]/10))
+    high=Math.max(high,m)
+    low=Math.min(low,m)
+  }
+  range=[low,high===low?low+1:high]
+  const fmt=x=>Math.abs(x)<.01&&x!==0?exp(x):Number(x.toPrecision(4))
+  $('legend').innerHTML=`${fmt(low)}<i style="background:linear-gradient(90deg,${palette.join(',')})"></i>${fmt(range[1])} ${{T:'°C',flux:'W/m²',R:'K/s'}[q]}`
+  solid(c.L,P,F,range)
+  sectionMap(c.L,P,F,range)
+  P.forEach((x,i)=>$('s'+i).textContent=+(x*1000).toFixed(2)+' mm')
+  $('clock').textContent=+t.toFixed(3)+' / '+c.duration+' s'
+  $('vector').innerHTML=[v.qx,v.qy,v.qz].map((x,i)=>`<div class="row"><span>q${axes[i].toLowerCase()}</span>${(x/1000).toFixed(3)} kW/m²</div>`).join('')+
+    '<div class="row"><span>Local source</span>'+(v.Q/1e6).toFixed(3)+' MW/m³</div>'
+  plot('curve',series(c.duration,time=>predict(time,P).T),c.duration,'s',t)
+}
+$('settings').onsubmit=e=>{e.preventDefault();run()}
+$('settings').oninput=()=>$('status').textContent='Settings changed. Train to apply.'
+$('settings').onreset=()=>setTimeout(run,0)
+document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>{
+  stop()
+  tab=i
+  for(const id of ["settings","solidPage"])$(id).hidden=i===3
+  for(const id of ["flowForm","flowPage"])$(id).hidden=i!==3
+  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',i===j))
+  document.querySelectorAll('article').forEach((el,j)=>el.hidden=i!==j)
+  switchFlow(i===3)
+  if(i===3)return
+  $('title').textContent=['Solid temperature','Model validation','Inverse heat conduction'][i]
+  draw()
+})
+for(const id of ['time','quantity','plane','p0','p1','p2'])$(id).oninput=()=>{
+  if(id.startsWith('p')&&id!=='plane')clearFit()
+  draw()
+}
+$('play').onclick=()=>{
+  if(timer)return stop()
+  if(num('time')===1000)$('time').value=0
+  $('play').textContent='Ⅱ'
+  timer=setInterval(()=>{
+    $('time').value=Math.min(1000,num('time')+10)
+    draw()
+    if(num('time')===1000)stop()
+  },90)
+}
+$('map').onclick=e=>{
+  const {i,j,x,y,W,H}=hit
+  if(e.offsetX<x||e.offsetX>x+W||e.offsetY<y||e.offsetY>y+H)return
+  $('p'+i).value=1000*(e.offsetX-x)/W
+  $('p'+j).value=1000*(1-(e.offsetY-y)/H)
+  clearFit()
+  draw()
+}
+$('cube').onpointerdown=e=>{
+  drag=[e.clientX,e.clientY,yaw,pitch]
+  $('cube').setPointerCapture(e.pointerId)
+}
+$('cube').onpointermove=e=>{
+  if(!drag)return
+  yaw=Math.max(.08,Math.min(1.49,drag[2]+(e.clientX-drag[0])*.009))
+  pitch=Math.max(.08,Math.min(1.49,drag[3]+(e.clientY-drag[1])*.009))
+  solid(c.L,point(),Thermal.field(c,model.net,seconds()),range)
+}
+$('cube').onlostpointercapture=()=>drag=null
+$('home').onclick=()=>{yaw=.68;pitch=.53;draw()}
+$('data').oninput=()=>{delete $('data').dataset.synthetic;clearFit()}
+$('demo').onclick=()=>{
+  clearFit()
+  $('data').dataset.synthetic='yes'
+  $('data').value=Array.from({length:15},(_,i)=>{
+    const t=c.duration*(i+1)/15
+    return +t.toPrecision(7)+','+(Thermal.field(c,null,t)(...point()).T+.05*Math.sin(13.7*i)).toFixed(5)
+  }).join('\n')
+  $('estimate').textContent='Synthetic measurements · simulated noise up to ±0.05 °C · true k = '+c.k
+}
+function drawFit(){
+  const {rows,k}=fitResult
+  const end=Math.max(...rows.map(r=>r[0]))
+  plot('fitplot',series(end,t=>Thermal.field({...c,k},model.net,t)(...point()).T),end,'s',null,rows)
+}
+$('fit').onclick=()=>{
+  fitResult=null
+  $('fitplot').hidden=true
+  try{
+    const rows=$('data').value.trim().split(/\n/).map(r=>r.trim().split(/[,\s]+/).map(Number))
+    if(rows.length<2||rows.length>2000||rows.some(r=>r.length!==2||!r.every(Number.isFinite)||r[0]<0||r[0]>1e7)||!rows.some(r=>r[0]>0))
+      throw Error('Enter 2–2,000 valid time and temperature pairs. Times must be 0–10⁷ s with at least one positive time.')
+    fitResult={rows,...Thermal.infer(c,model.net,point(),rows)}
+    const {k,rmse}=fitResult
+    $('estimate').textContent=($('data').dataset.synthetic?'Synthetic data · ':'')+`Estimated k = ${k.toFixed(3)} W/(m·K) · RMSE ${rmse.toFixed(4)} K · Gold points show readings, green shows the fitted model.`+
+      (k<.101||k>499.99?' Warning: fit reached a search bound.':'')
+    $('fitplot').hidden=false
+    drawFit()
+  }catch(e){$('estimate').textContent=e.message}
+}
+function download(name,body,type){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([body],{type}))
+  a.download=name
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('save').onclick=()=>download('thermal-run.json',JSON.stringify({configSI:c,model,checks,probeMetres:point(),timeSeconds:seconds(),balanceSI:Thermal.balance(c,model.net,seconds()),inverse:fitResult},null,2),'application/json')
+const cols='T_C,qx_W_m2,qy_W_m2,qz_W_m2,residual_K_s,source_W_m3'
+const values=v=>[v.T,v.qx,v.qy,v.qz,v.R,v.Q]
+$('csv').onclick=()=>download('probe.csv','seconds,'+cols+'\n'+series(c.duration,t=>[t,...values(predict(t))].join(',')).join('\n'),'text/csv')
+$('grid').onclick=()=>{
+  const F=Thermal.field(c,model.net,seconds()),rows=['x_m,y_m,z_m,'+cols]
+  for(let i=0;i<=20;i++)for(let j=0;j<=20;j++)for(let k=0;k<=20;k++){
+    const p=[i,j,k].map((n,d)=>c.L[d]*n/20)
+    rows.push([...p,...values(F(...p))].join(','))
+  }
+  download('field.csv',rows.join('\n'),'text/csv')
+}
+window.onresize=draw
+run()
+function solidWeights(){return model.net}
+</script><script>// Fully developed rectangular-duct momentum and marching thermal transport, SI.
+const Fluids=(()=>{
+  const {solve}=typeof module==='undefined'?Thermal:require('./physics')
+  const fluids={
+    Water:{rho:997,cp:4180,k:.6,mu:.00089},
+    Air:{rho:1.18,cp:1006,k:.026,mu:.0000185},
+    'Light oil':{rho:850,cp:2000,k:.13,mu:.032},
+    'Glycol blend':{rho:1060,cp:3400,k:.39,mu:.0037}
+  }
+  const defaults={...fluids.Water,name:'Water',W:.012,H:.008,L:.6,speed:.08,
+    inlet:20,wall:65,wallK:16,thickness:.001,h:850,load:60,bc:'jacket',n:20,steps:80}
+
+  // Extreme learning machine with symmetric features and exact no-slip factors.
+  // Fit -H² Laplacian(phi) = 1 by linear least squares on interior points.
+  function momentum(W,H){
+    const ratio=(H/W)**2
+    const features=[[0,0,1]]
+    for(let i=1;i<=64;i++){
+      const a=1+(i*17%23)/5,b=1+(i*31%29)/6
+      features.push([a,i%2?b:-b,-a*((i*13)%37)/37-(i%2?b:-b)*((i*7)%31)/31])
+    }
+    function basis(y,z,residual){
+      const x=y*y,t=z*z,P=(1-x)*(1-t)
+      return features.map(([a,b,c])=>{
+        const f=Math.tanh(a*x+b*t+c),d=1-f*f
+        if(!residual)return P*f
+        function second(u,v,m){
+          const first=-(1-v)*f+P*m*d
+          const next=-2*(1-v)*m*d-2*P*m*m*f*d
+          return 2*first+4*u*next
+        }
+        return -4*(ratio*second(x,t,a)+second(t,x,b))
+      })
+    }
+    const N=features.length,A=features.map(()=>new Float64Array(N)),B=new Float64Array(N)
+    for(let i=0;i<28;i++)for(let j=0;j<28;j++){
+      const row=basis((i+.5)/28,(j+.5)/28,true)
+      for(let a=0;a<N;a++){
+        B[a]+=row[a]
+        for(let b=0;b<=a;b++)A[a][b]+=row[a]*row[b]
+      }
+    }
+    for(let i=0;i<N;i++)A[i][i]+=1e-7
+    const weights=Array.from(solve(A,B))
+    const predict=(y,z,r=false)=>basis(y,z,r).reduce((sum,x,i)=>sum+x*weights[i],0)
+    let mse=0
+    for(let i=0;i<21;i++)for(let j=0;j<21;j++)
+      mse+=(predict((i+.5)/21,(j+.5)/21,true)-1)**2
+    return {predict,weights,rms:Math.sqrt(mse/441)}
+  }
+
+  // Mean speed for a unit pressure gradient from separation of variables.
+  function reference(W,H){
+    const a=Math.max(W,H),b=Math.min(W,H)
+    let sum=0
+    for(let m=1;m<160;m+=2)sum+=Math.tanh(m*Math.PI*a/(2*b))/m**5
+    return b*b/12*(1-192*b*sum/(Math.PI**5*a))
+  }
+
+  // Lower triangle of a symmetric band matrix, stored by distance from diagonal.
+  function factor(A,n){
+    const N=A.length
+    for(let i=0;i<N;i++)for(let j=Math.max(0,i-n);j<=i;j++){
+      let v=A[i][i-j]
+      for(let k=Math.max(0,i-n);k<j;k++)v-=A[i][i-k]*A[j][j-k]
+      A[i][i-j]=i===j?Math.sqrt(v):v/A[j][0]
+    }
+    return b=>{
+      for(let i=0;i<N;i++){
+        for(let j=1;j<=Math.min(i,n);j++)b[i]-=A[i][j]*b[i-j]
+        b[i]/=A[i][0]
+      }
+      for(let i=N-1;i>=0;i--){
+        for(let j=1;j<=Math.min(N-1-i,n);j++)b[i]-=A[i+j][j]*b[i+j]
+        b[i]/=A[i][0]
+      }
+      return b
+    }
+  }
+  function channel(c,model=momentum(c.W,c.H)){
+    const {W,H,L,n,steps,rho,cp,mu,k,speed}=c
+    const dy=W/n,dz=H/n,dx=L/steps,size=n*n,D=2*W*H/(W+H)
+    const vel=Array.from({length:size},(_,i)=>model.predict(2*(i%n+.5)/n-1,2*(Math.floor(i/n)+.5)/n-1))
+    const mean=vel.reduce((a,b)=>a+b)/size
+    if(Math.min(...vel)<=0||!Number.isFinite(mean))throw Error('Unresolved velocity profile. Use a less extreme aspect ratio.')
+    const pressure=mu*L*speed/(mean*H*H),exact=mu*L*speed/reference(W,H)
+    const flow=speed*W*H,mass=flow*rho,C=mass*cp
+    const Re=rho*speed*D/mu,Pr=mu*cp/k
+    const diag=vel.map((v,i)=>{
+      vel[i]=v*speed/mean
+      return vel[i]*rho*cp*dy*dz
+    })
+    const A=vel.map(()=>new Float64Array(n+1)),g=vel.map(()=>0),q=vel.map(()=>0)
+    for(let i=0;i<size;i++){
+      const y=i%n,z=Math.floor(i/n)
+      A[i][0]=diag[i]
+      function face(offset,inside,area,delta,bottom=false){
+        if(inside){
+          const conduct=k*area/delta
+          A[i][0]+=conduct
+          if(offset<0)A[i][-offset]=-conduct
+        }else if(c.bc==='jacket'){
+          g[i]+=area/(delta/(2*k)+c.thickness/c.wallK+1/c.h)
+        }else if(bottom)q[i]=c.load*area/(W*L)
+      }
+      face(-1,y>0,dz*dx,dy)
+      face(1,y<n-1,dz*dx,dy)
+      face(-n,z>0,dy*dx,dz,true)
+      face(n,z<n-1,dy*dx,dz)
+      A[i][0]+=g[i]
+    }
+    const step=factor(A,n)
+    const T=[vel.map(()=>c.inlet)],bulk=[c.inlet],heat=[0],surface=[c.inlet]
+    let min=c.inlet,max=c.inlet
+    for(let s=1;s<=steps;s++){
+      const current=step(T[s-1].map((v,i)=>diag[i]*v+g[i]*c.wall+q[i]))
+      T.push(current)
+      bulk.push(current.reduce((sum,t,i)=>sum+t*diag[i],0)/C)
+      heat.push(heat[s-1]+current.reduce((sum,t,i)=>sum+g[i]*(c.wall-t)+q[i],0))
+      min=Math.min(min,...current)
+      max=Math.max(max,...current)
+      // Bottom outer wall, reconstructed from the local series resistance.
+      const R=dz/(2*k)+c.thickness/c.wallK
+      surface.push(Math.max(...current.slice(0,n).map(t=>t+R*(c.bc==='jacket'?(c.wall-t)/(R+1/c.h):c.load/(W*L)))))
+    }
+    const outlet=bulk[steps],power=C*(outlet-c.inlet)
+    return {vel,T,bulk,surface,heat,min,max,pressure,exact,flow,mass,C,Re,Pr,Pe:Re*Pr,
+      pump:pressure*flow,outlet,power,imbalance:power-heat[steps],D,
+      friction:2*pressure*D/(rho*speed*speed*L),rms:model.rms,weights:model.weights}
+  }
+
+  function exchanger({hot,cold,Ch,Cc,U,area,counter}){
+    const min=Math.min(Ch,Cc),ratio=min/Math.max(Ch,Cc),ntu=U*area/min
+    const e=Math.exp(-ntu*(1-ratio))
+    const effectiveness=counter?(Math.abs(1-ratio)<1e-8?ntu/(1+ntu):(1-e)/(1-ratio*e)):
+      -Math.expm1(-ntu*(1+ratio))/(1+ratio)
+    const duty=effectiveness*min*(hot-cold),ho=hot-duty/Ch,co=cold+duty/Cc
+    // Integrate the coupled stream energy balances along the hot stream.
+    const exponent=U*area*((counter?1:-1)/Cc-1/Ch)
+    const profiles=Array.from({length:101},(_,i)=>{
+      const x=i/100
+      const fraction=Math.abs(exponent)<1e-8?x:exponent>50?
+        Math.exp(exponent*(x-1))*(-Math.expm1(-exponent*x))/(-Math.expm1(-exponent)):
+        Math.expm1(exponent*x)/Math.expm1(exponent)
+      return [x,hot-duty*fraction/Ch,counter?co-duty*fraction/Cc:cold+duty*fraction/Cc]
+    })
+    return {ntu,effectiveness,duty,ho,co,profiles}
+  }
+  function size(config,target){
+    const {hot,cold,Ch,Cc,U,counter}=config,min=Math.min(Ch,Cc),r=min/Math.max(Ch,Cc)
+    const e=Ch*(hot-target)/(min*(hot-cold))
+    if(e<0||e>=(counter?1:1/(1+r)))return null
+    return min/U*(counter?(Math.abs(r-1)<1e-8?e/(1-e):Math.log((1-e*r)/(1-e))/(1-r)):
+      -Math.log1p(-e*(1+r))/(1+r))
+  }
+  return {fluids,defaults,momentum,channel,reference,exchanger,size}
+})()
+if(typeof module!=='undefined')module.exports=Fluids
+</script><script src="flow-ui.js"></script></body></html>

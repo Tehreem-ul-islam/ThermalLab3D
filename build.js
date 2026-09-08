@@ -1,0 +1,6 @@
+const fs=require('node:fs'),path=require('node:path')
+const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8')
+const page=read('index.html')
+  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
+  .replace(/<script src="([\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file)+'</script>')
+fs.writeFileSync(path.join(__dirname,'ThermalLab3D.html'),page)
