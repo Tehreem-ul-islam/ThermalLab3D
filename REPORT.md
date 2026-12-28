@@ -1,4 +1,6 @@
-# Predicting transient heat flow in a solid and estimating conductivity with a modal PINN
+# EigenFlux 3D PINN
+
+**Physics-informed neural networks for heat conduction, channel flow and heat recovery**
 
 ## Abstract
 

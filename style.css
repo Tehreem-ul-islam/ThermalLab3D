@@ -92,3 +92,6 @@ textarea{font:14px/1.6 monospace}
 .handoff{display:grid;gap:7px;margin:0 0 14px;padding-top:10px;border-top:1px solid var(--line)}
 #transfer{color:var(--mint)}
 #transfer:disabled{opacity:.45;cursor:default}
+
+@media(max-width:820px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%}nav button{height:42px}}
+@media(max-width:440px){header strong{font-size:16px;gap:5px}#save{padding:7px;font-size:11px}}

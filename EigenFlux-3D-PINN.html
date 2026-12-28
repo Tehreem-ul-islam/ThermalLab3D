@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thermal Lab · 3D PINN</title><style>*{box-sizing:border-box}
+<title>EigenFlux 3D PINN</title><style>*{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#09111d;--panel:#101d2d;--line:#26384b;--dim:#9aafc4;--mint:#59e0cb}
 body{background:var(--bg);color:#eef5ff;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}
 header,.row,strong,nav,.timeline{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -94,9 +94,12 @@ textarea{font:14px/1.6 monospace}
 .handoff{display:grid;gap:7px;margin:0 0 14px;padding-top:10px;border-top:1px solid var(--line)}
 #transfer{color:var(--mint)}
 #transfer:disabled{opacity:.45;cursor:default}
+
+@media(max-width:820px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%}nav button{height:42px}}
+@media(max-width:440px){header strong{font-size:16px;gap:5px}#save{padding:7px;font-size:11px}}
 </style></head>
 <body>
-<header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>Thermal Lab <em>3D</em></strong>
+<header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>EigenFlux <em>3D PINN</em></strong>
 <nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button></nav>
 <button id="save">↓ &nbsp; Export run</button></header>
 <main>

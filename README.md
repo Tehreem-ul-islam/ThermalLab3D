@@ -1,8 +1,8 @@
-# Thermal Lab 3D
+# EigenFlux 3D PINN
 
 **Final-year project in heat transfer and scientific machine learning**
 
-How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? Thermal Lab 3D connects those questions in an offline JavaScript simulator.
+How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux 3D PINN connects those questions in an offline JavaScript simulator.
 
 ![Channel flow showing the temperature field in a heated water duct](docs/channel.png)
 
@@ -17,9 +17,9 @@ How much heat leaves a solid, how much water flow is needed to carry it away, an
 
 ## Run locally
 
-Download the repository as a ZIP, extract it and open **ThermalLab3D.html**. Alternatively, use the source files as described below.
+Download the repository as a ZIP, extract it and open **EigenFlux-3D-PINN.html**. Alternatively, use the source files as described below.
 
-Open **index.html** in a current desktop browser. The simulator trains on launch. It works offline with no server, Python installation or package downloads. Keep the HTML, CSS and three browser scripts together. The separate ThermalLab3D.html build combines these files for sharing.
+Open **index.html** in a current desktop browser. The simulator trains on launch. It works offline with no server, Python installation or package downloads. Keep the HTML, CSS and five browser scripts together. The separate EigenFlux-3D-PINN.html build combines these files for sharing.
 
 ## Demonstration
 
