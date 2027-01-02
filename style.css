@@ -95,3 +95,17 @@ textarea{font:14px/1.6 monospace}
 
 @media(max-width:820px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%}nav button{height:42px}}
 @media(max-width:440px){header strong{font-size:16px;gap:5px}#save{padding:7px;font-size:11px}}
+#deepStart,#deepStop,#progress{width:100%;margin-bottom:10px}
+#deepStart:disabled{opacity:.55;cursor:default}
+#runtime,#deepPage a{color:var(--mint);font-size:13px}
+#deepPage pre{background:var(--bg);padding:12px;overflow:auto;line-height:1.7}
+#deepPage select{max-width:100%}
+#progress{accent-color:var(--mint);height:7px}
+.maps{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:8px 0 12px;text-align:center;color:var(--dim);font-size:12px}
+.maps canvas{height:auto;aspect-ratio:1;margin-top:9px}
+#compare .pair{margin:12px 0}
+#deepPage output{color:var(--mint);float:right}
+#deepPage input{margin-top:10px}
+@media(max-width:960px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%;gap:3px}nav button{padding:4px;height:40px}}
+@media(max-width:720px){#deepForm{order:-2}#deepForm:not([hidden]){min-height:0}#deepPage .metrics{grid-template-columns:1fr 1fr}nav{overflow:auto;white-space:nowrap}}
+@media(max-width:480px){.maps{grid-template-columns:1fr}.maps canvas{max-width:260px;margin:8px auto}}

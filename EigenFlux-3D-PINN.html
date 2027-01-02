@@ -97,10 +97,24 @@ textarea{font:14px/1.6 monospace}
 
 @media(max-width:820px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%}nav button{height:42px}}
 @media(max-width:440px){header strong{font-size:16px;gap:5px}#save{padding:7px;font-size:11px}}
+#deepStart,#deepStop,#progress{width:100%;margin-bottom:10px}
+#deepStart:disabled{opacity:.55;cursor:default}
+#runtime,#deepPage a{color:var(--mint);font-size:13px}
+#deepPage pre{background:var(--bg);padding:12px;overflow:auto;line-height:1.7}
+#deepPage select{max-width:100%}
+#progress{accent-color:var(--mint);height:7px}
+.maps{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:8px 0 12px;text-align:center;color:var(--dim);font-size:12px}
+.maps canvas{height:auto;aspect-ratio:1;margin-top:9px}
+#compare .pair{margin:12px 0}
+#deepPage output{color:var(--mint);float:right}
+#deepPage input{margin-top:10px}
+@media(max-width:960px){header{flex-wrap:wrap;height:auto;padding-top:12px}nav{order:3;width:100%;gap:3px}nav button{padding:4px;height:40px}}
+@media(max-width:720px){#deepForm{order:-2}#deepForm:not([hidden]){min-height:0}#deepPage .metrics{grid-template-columns:1fr 1fr}nav{overflow:auto;white-space:nowrap}}
+@media(max-width:480px){.maps{grid-template-columns:1fr}.maps canvas{max-width:260px;margin:8px auto}}
 </style></head>
 <body>
 <header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>EigenFlux <em>3D PINN</em></strong>
-<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button></nav>
+<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button><button id="deepTab">Deep PINN</button></nav>
 <button id="save">↓ &nbsp; Export run</button></header>
 <main>
 <form id="settings">
@@ -207,6 +221,49 @@ textarea{font:14px/1.6 monospace}
 <div class="panel"><h2>Arrangement comparison</h2><div class="scroll" id="hxCompare"></div>
 <p>Required area uses the target hot outlet. A dash means the target is unreachable with finite area. The channel feeds this separate exchanger in one direction, with no recirculation.</p></div></div>
 </div>
+</section>
+<form id="deepForm" hidden>
+<h2>Training setup</h2>
+<h3>01 &nbsp; Physical system</h3>
+<label>Equation<select id="problem"><option value="heat">3D heat conduction</option><option value="flow">3D Navier–Stokes</option></select></label>
+<label id="nuLabel" hidden>Viscosity ν · dimensionless<input type="number" id="nu" min=".001" max="1" step="any" required value=".1"></label>
+<small id="deepSetup"></small>
+<h3>02 &nbsp; Tanh network</h3>
+<div class="pair" id="netFields"></div>
+<h3>03 &nbsp; Optimization</h3>
+<div class="pair" id="optFields"></div>
+<label>Compute device<select id="compute"><option value="auto">Auto</option></select></label>
+<button id="deepStart" class="primary" disabled>Train network</button>
+<button type="button" id="deepStop" hidden>Stop training</button>
+<p role="status" id="deepInfo"></p>
+</form>
+<section id="deepPage" hidden>
+<div class="row heading"><div><small class="eyebrow">PYTORCH · AUTOMATIC DIFFERENTIATION</small><h1>Deep PINN</h1></div>
+<select id="runList" aria-label="Select checkpoint"><option value="">New experiment</option></select></div>
+<div id="deepOffline" class="panel" hidden><h2>Start the local training server</h2>
+<p>Open a terminal in the extracted project folder. Install the dependencies once, then launch FastAPI. Use Python 3.11 or 3.12.</p>
+<pre>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000</pre>
+<a href="http://127.0.0.1:8000/#deep">Open the local training interface ↗</a></div>
+<div class="panel"><div class="row"><h2 id="trainTitle">Ready for a new experiment</h2><span id="runtime"></span></div>
+<p id="deepMethod"></p>
+<progress id="progress" max="1" value="0"></progress>
+<div class="row"><small id="stepLabel">Choose a model and press Train network.</small>
+<a id="weights" hidden>↓ Download PyTorch weights</a></div></div>
+<div class="metrics" id="deepMetrics" hidden></div>
+<div class="panel" id="compare" hidden>
+<div class="row"><h2>XY section</h2><select id="component" aria-label="Field component"></select></div>
+<div class="pair"><label>Time <output id="deepT"></output><input id="timeDeep" type="range" min="0" max="100" value="100"></label>
+<label>Depth <output id="deepZ"></output><input id="zDeep" type="range" min="0" max="100" value="50"></label></div>
+<div class="maps"><div>Network<canvas id="predMap"></canvas></div><div>Exact solution<canvas id="exactMap"></canvas></div><div>Absolute error<canvas id="errMap"></canvas></div></div>
+<small id="deepRange"></small></div>
+<div class="panel" id="trainChart" hidden><div class="row"><h2>Training loss · log₁₀</h2><small>Adam → L-BFGS</small></div>
+<canvas id="deepLoss"></canvas><small id="deepResidual"></small></div>
+<div class="panel"><h2>How to interpret the results</h2>
+<p>Each network learns from equation residuals. The analytical solution is reserved for evaluation on 512 independent space-time samples. Check each component and the error map before using a prediction. A small training loss alone cannot guarantee accuracy.</p>
+<p>Adam resamples every ten steps. L-BFGS uses one fixed batch. The latest weights are saved every 100 steps and at phase boundaries. Select a saved run to inspect it again after restarting the server.</p></div>
 </section>
 </main>
 <script>// SI units throughout. The same code runs in Node for experiments and in the browser.
@@ -643,7 +700,7 @@ function run(){
   draw()
 }
 function draw(){
-  if(tab===3)return
+  if(tab>=3)return
   const P=point(),t=seconds(),F=Thermal.field(c,model.net,t),v=F(...P)
   const metric=(name,x,unit)=>`<div><small>${name}</small><b>${x} <small>${unit}</small></b></div>`
   $('metrics').innerHTML=metric('Probe temperature',v.T.toFixed(2),'°C')+
@@ -684,12 +741,13 @@ $('settings').onreset=()=>setTimeout(run,0)
 document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>{
   stop()
   tab=i
-  for(const id of ["settings","solidPage"])$(id).hidden=i===3
+  for(const id of ["settings","solidPage"])$(id).hidden=i>=3
   for(const id of ["flowForm","flowPage"])$(id).hidden=i!==3
   document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',i===j))
   document.querySelectorAll('article').forEach((el,j)=>el.hidden=i!==j)
   switchFlow(i===3)
-  if(i===3)return
+  deepUI(i===4)
+  if(i>=3)return
   $('title').textContent=['Solid temperature','Model validation','Inverse heat conduction'][i]
   draw()
 })
@@ -937,4 +995,498 @@ const Fluids=(()=>{
   return {fluids,defaults,momentum,channel,reference,exchanger,size}
 })()
 if(typeof module!=='undefined')module.exports=Fluids
-</script><script src="flow-ui.js"></script></body></html>
+</script><script>const flowUI=(()=>{
+  const {fluids,defaults,channel,momentum,exchanger,size}=Fluids
+  let cfg,result,model,page=0,visible=false,dirty=false,anim=true,frame,box,study,hx,scene,phase=0,last
+  const fmt=x=>Math.abs(x)>=1e5||Math.abs(x)>0&&Math.abs(x)<.001?x.toExponential(3):String(+x.toPrecision(5))
+  const stat=(s,x,u='')=>`<div><small>${s}</small><b>${fmt(x)} <small>${u}</small></b></div>`
+  const table=(heads,rows)=>'<table><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'
+  function csv(name,headers,rows){
+    download(name+'.csv',[headers,...rows.map(row=>row.join(','))].join('\n'),'text/csv')
+  }
+  function fields(group,rows){
+    for(const r of rows)input(group,...r)
+  }
+  fields('fprops',[['frho','ρ (kg/m³)',997,.1,10000],['fcp','cₚ (J/kg·K)',4180,10,20000],
+    ['fk','k (W/m·K)',.6,.005,500],['fmu','μ (mPa·s)',.89,.001,5000]])
+  fields('fgeom',[['fL','Length (mm)',600,10,50000],['fspeed','Speed (m/s)',.08,.00001,20],
+    ['fW','Width (mm)',12,.5,500],['fH','Height (mm)',8,.5,500]])
+  fields('fshell',[['finlet','Inlet (°C)',20,-100,500],['fwallK','Wall k (W/m·K)',16,.01,500],
+    ['fthickness','Wall (mm)',1,0,100]])
+  fields('fjacket',[['fwall','Jacket (°C)',65,-100,500],['fh','h (W/m²·K)',850,1,50000]])
+  fields('fheater',[['fload','Total heater power (W)',60,0,10000],['ductCount','Parallel channels sharing load',16,1,500]])
+  $('ductCount').step=1
+  fields('hxInputs',[['cold','Cold inlet (°C)',10,-100,500],['mass2','Cold flow (kg/s)',.015,.0001,500],
+    ['cp2','Cold cₚ (J/kg·K)',4180,10,20000],['U','Overall U (W/m²·K)',450,.1,50000],
+    ['area','Area (m²)',.09,.00001,500],['target','Target hot outlet (°C)',16,-100,500]])
+  const indices=()=>['ax','ay','az'].map(num)
+  for(const [i,id] of ['ax','ay','az'].entries()){
+    $('fsliders').insertAdjacentHTML('beforeend',`<label>${['Axial x','Width y','Height z'][i]}<input id="${id}" type="range"><output id="${id}Out"></output></label>`)
+    $(id).oninput=()=>{if(result)renderChannel()}
+  }
+  function boundary(){
+    const jacket=$('fbc').value==='jacket'
+    for(const [id,on] of [['fjacket',jacket],['fheater',!jacket]]){
+      $(id).hidden=!on
+      $(id).querySelectorAll('input').forEach(el=>el.disabled=!on)
+    }
+  }
+  $('fbc').onchange=boundary
+  $('fluidName').onchange=()=>{
+    const f=fluids[$('fluidName').value]
+    if(!f)return
+    for(const key in f)$('f'+key).value=+(f[key]*(key==='mu'?1000:1)).toPrecision(9)
+  }
+  $('fprops').oninput=()=>$('fluidName').value='Custom'
+  function message(text,error=false){
+    $('fstatus').textContent=text
+    $('fstatus').className=error?'error':''
+  }
+  $('flowForm').oninput=()=>{
+    dirty=true
+    message('Solve to apply changes. Results show the previous run.')
+    $('warning').textContent='Inputs changed. Displaying the last solved channel.'
+  }
+  let source=null
+  function updateSource(){
+    const t=seconds(),out=Thermal.balance(c,solidWeights(),t).out
+    $('snapshot').textContent='Solid · '+c.material+' · '+fmt(t)+' s · '+fmt(out)+' W outward'
+    $('transfer').disabled=out<0||out>10000
+    if($('transfer').disabled)$('snapshot').textContent+=' (outside 0–10,000 W)'
+    return {seconds:t,config:{...c},out}
+  }
+  $('transfer').onclick=()=>{
+    source=updateSource()
+    $('fbc').value='load'
+    boundary()
+    $('fload').value=source.out
+    dirty=true
+    if($('flowForm').reportValidity())run()
+  }
+  $('fbc').oninput=$('fload').oninput=()=>{source=null}
+  function run(){
+    const config={name:$('fluidName').value,bc:$('fbc').value,n:num('mesh'),steps:num('mesh')*4}
+    for(const key of ['rho','cp','k','wallK','speed','inlet','wall','load','h','L','W','H','mu','thickness']){
+      config[key]=num('f'+key)/(['L','W','H','mu','thickness'].includes(key)?1000:1)
+    }
+    config.count=config.bc==='load'?num('ductCount'):1
+    config.load/=config.count
+    if(config.bc==='load'){config.wall=config.inlet;config.h=0}
+    else config.load=0
+    if(source&&config.bc==="load")config.solidSource=source
+    const {W,H,rho,speed,mu}=config
+    const limit=2000*mu*(W+H)/(rho*2*W*H)
+    try{
+      if(W/H<.25||W/H>4)throw Error('Set width / height between 0.25 and 4 for this model.')
+      if(speed>=limit)throw Error('Laminar model requires Re < 2,000. Choose a speed below '+limit.toPrecision(5)+' m/s.')
+      const next=momentum(W,H),r=channel(config,next)
+      model=next
+      cfg=config
+      result=r
+      study=hx=null
+      dirty=false
+      for(const [i,id] of ['ax','ay','az'].entries()){
+        $(id).max=i===0?cfg.steps:cfg.n-1
+        $(id).value=i===0?Math.round(.7*cfg.steps):Math.floor(cfg.n/2)
+      }
+      message('Solved · 65 neural features · '+cfg.steps+' axial steps')
+      const warnings=[]
+      if(config.count>1)warnings.push(config.count+' identical parallel ducts. The field and bulk CSV show one duct. Heat, pumping power and mass flow totals cover the bank.')
+      if(config.solidSource)warnings.push('Steady heater uses the solid’s outward heat flow at '+fmt(source.seconds)+' s. This is a one-way snapshot.')
+      if(r.Pe<100)warnings.push('Low Péclet number. Neglecting axial conduction may distort the solution.')
+      if(cfg.name==='Water'&&(r.max>=100||r.min<=0||Math.max(...r.surface)>=100))warnings.push('Water may change phase. Single-phase results are unreliable.')
+      if(r.max-r.min>80)warnings.push('Large temperature span. Constant properties may be inaccurate.')
+      if(cfg.L<10*r.D)warnings.push('Short channel. Fully developed inlet flow must be supplied upstream.')
+      $('warning').textContent=warnings.join(' ')
+      show()
+    }catch(e){
+      dirty=true
+      message(e.message,true)
+      $('warning').textContent=e.message+' Previous results retained.'
+    }
+  }
+  $('flowForm').onsubmit=e=>{e.preventDefault();run()}
+  $('flowForm').onreset=()=>setTimeout(()=>{source=null;boundary();run()},0)
+  $('fq').onchange=renderChannel
+  function field(x,y,z){
+    const id=z*cfg.n+y
+    switch($('fq').value){
+      case 'v':return result.vel[id]
+      case 'p':return result.pressure*(1-x/cfg.steps)
+      default:return result.T[x][id]
+    }
+  }
+  function renderChannel(){
+    const {n,steps,W,H,L}=cfg,[X,Y,Z]=indices(),q=$('fq').value
+    const {T,vel,bulk,pressure}=result
+    const [lo,hi,unit]=q==='v'?[0,Math.max(...vel),'m/s']:q==='p'?[0,pressure,'Pa']:[result.min,result.max,'°C']
+    const colors=Array.from({length:256},(_,i)=>'rgb('+rgb(i/255).map(Math.round).join(',')+')')
+    const color=v=>colors[Math.min(255,Math.max(0,Math.round((v-lo)/(hi-lo||1)*255)))]
+    $('flegend').innerHTML=fmt(lo)+'<i style="background:linear-gradient(90deg,'+palette.join(',')+')"></i>'+fmt(hi)+' '+unit
+    const {ctx,w,h}=canvas('duct')
+    const span=w*.72,rise=h*.22,width=w*.16,depth=h*.30
+    const project=(x,y,z)=>[w*.06+span*x+width*y,h*.90-rise*x-depth*y-depth*z]
+    function face(N,M,point,get){
+      const el=document.createElement('canvas')
+      el.width=N;el.height=M
+      const g=el.getContext('2d')
+      for(let j=0;j<M;j++)for(let i=0;i<N;i++){
+        g.fillStyle=color(get(i,j))
+        g.fillRect(i,j,1,1)
+      }
+      const a=point(0,0),b=point(1,0),d=point(0,1)
+      ctx.save()
+      ctx.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],...a)
+      ctx.drawImage(el,0,0,1,1)
+      ctx.restore()
+      for(let j=0;j<=10;j++){
+        const stroke=j===0||j===10?'#dff6ff99':'#deefff20'
+        line(ctx,point(0,j/10),point(1,j/10),stroke)
+        line(ctx,point(j/10,0),point(j/10,1),stroke)
+      }
+    }
+    const zLevel=(Z+.5)/n
+    face(steps+1,n,(x,z)=>project(x,1,z),(i,j)=>field(i,n-1,j))
+    face(steps+1,n,(x,y)=>project(x,y,zLevel),(i,j)=>field(i,j,Z))
+    // Side faces below the slice and a wireframe above it.
+    face(steps+1,Z+1,(x,z)=>project(x,0,z*zLevel),(i,j)=>field(i,0,j))
+    face(n,Z+1,(y,z)=>project(1,y,z*zLevel),(i,j)=>field(steps,i,j))
+    ctx.setLineDash([5,4])
+    for(const x of [0,1]){
+      line(ctx,project(x,0,0),project(x,0,1),'#d8efff99')
+      line(ctx,project(x,0,1),project(x,1,1),'#d8efff99')
+    }
+    line(ctx,project(0,0,1),project(1,0,1),'#d8efff99')
+    ctx.setLineDash([])
+    const x=X/steps
+    line(ctx,project(x,0,zLevel),project(x,1,zLevel),'white',2)
+    const probe=project(x,(Y+.5)/n,zLevel)
+    ctx.beginPath();ctx.arc(...probe,4,0,2*Math.PI);ctx.fillStyle='#09111d';ctx.fill();ctx.stroke()
+    ctx.fillStyle='#c8e3fc';ctx.fillText('INLET  →',w*.04,h*.98)
+    ctx.textAlign='right';ctx.fillText('→  OUTLET',w*.97,h*.09)
+    scene={...canvas('particles'),project,zLevel,Z}
+    const map=canvas('cross'),scale=Math.min((map.w-26)/W,(map.h-24)/H)
+    const a=W*scale,b=H*scale,l=(map.w-a)/2,t=(map.h-b)/2
+    box={a,b,l,t}
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      map.ctx.fillStyle=color(field(X,i,j))
+      map.ctx.fillRect(l+i*a/n,t+(n-1-j)*b/n,a/n+.5,b/n+.5)
+    }
+    const px=l+(Y+.5)*a/n,py=t+(n-Z-.5)*b/n
+    line(map.ctx,[px,t],[px,t+b],'white')
+    line(map.ctx,[l,py],[l+a,py],'white')
+    map.ctx.strokeStyle='white';map.ctx.strokeRect(l,t,a,b)
+    ;[X*L/steps,(Y+.5)*W/n,(Z+.5)*H/n].forEach((v,i)=>$(['ax','ay','az'][i]+'Out').textContent=fmt(v*1000)+' mm')
+    plot('bulkPlot',bulk,L*1000,'mm',x*L*1000)
+    $('fprobe').innerHTML=stat('Local temperature',T[X][Z*n+Y],'°C')+stat('Axial velocity',vel[Z*n+Y],'m/s')+
+      stat('Gauge pressure',pressure*(1-x),'Pa')+stat('Bulk at section',bulk[X],'°C')
+    $('audit').innerHTML=stat('Mass flow',result.mass*cfg.count,'kg/s')+stat('Pumping power',result.pump*cfg.count*1000,'mW')+
+      stat('Prandtl',result.Pr)+stat('Péclet',result.Pe)+stat('Darcy friction',result.friction)+
+      stat('Pressure error',100*Math.abs(pressure/result.exact-1),'%')+
+      stat('Momentum RMS',result.rms)+stat('Per-duct mismatch',Math.abs(result.imbalance),'W')+
+      stat('Bottom outer wall peak',Math.max(...result.surface.slice(1)),'°C')
+    $('auditText').textContent='A physics-informed neural network solves fully developed laminar momentum with no slip. A finite-volume solver marches fluid energy downstream. Wall conduction uses a through-thickness resistance. Pressure is relative to the outlet. The model neglects axial diffusion and buoyancy.'
+    animate()
+  }
+  function animate(){
+    cancelAnimationFrame(frame)
+    if(!scene||page!==0||!visible)return
+    const {ctx,w,h,project,zLevel,Z}=scene
+    ctx.clearRect(0,0,w,h)
+    if(!anim)return
+    const now=performance.now()
+    phase+=Math.min(60,now-(last||now))*.00023
+    last=now
+    for(let i=0;i<cfg.n;i++){
+      const relative=result.vel[Z*cfg.n+i]/cfg.speed
+      for(let j=0;j<5;j++){
+        const x=(phase*relative+i*.137+j*.2)%1,y=(i+.5)/cfg.n
+        line(ctx,project(x,y,zLevel),project(Math.min(1,x+.012*relative),y,zLevel),'#ffffffaa',1.5)
+      }
+    }
+    frame=requestAnimationFrame(animate)
+  }
+  $('motion').onclick=()=>{
+    anim=!anim
+    $('motion').textContent=anim?'Pause tracers':'Show tracers'
+    animate()
+  }
+  $('cross').onclick=e=>{
+    const {a,b,l,t}=box
+    if(e.offsetX<l||e.offsetX>l+a||e.offsetY<t||e.offsetY>t+b)return
+    $('ay').value=Math.floor(cfg.n*(e.offsetX-l)/a)
+    $('az').value=Math.floor(cfg.n*(1-(e.offsetY-t)/b))
+    renderChannel()
+  }
+  $('flowCSV').onclick=()=>{
+    const rows=[],{n,steps,L,W,H}=cfg
+    for(let s=0;s<=steps;s++)for(let i=0;i<n*n;i++)
+      rows.push([s*L/steps,(i%n+.5)*W/n,(Math.floor(i/n)+.5)*H/n,result.vel[i],result.T[s][i],result.pressure*(1-s/steps)])
+    csv('channel','x_m,y_m,z_m,u_m_s,T_C,p_Pa',rows)
+  }
+  $('bulkCSV').onclick=()=>csv('bulk','x_m,Tbulk_C,heat_W',result.bulk.map((t,i)=>[i*cfg.L/cfg.steps,t,result.heat[i]]))
+  function design(){
+    if(!study){
+      const runCase=(n,speed)=>{
+        const r=channel({...cfg,speed,n,steps:4*n},model)
+        return [speed,r.Re,r.outlet,r.power*cfg.count,r.pressure,r.pump*cfg.count*1000,Math.abs(r.pressure/r.exact-1)*100]
+      }
+      const limit=Math.min(20,cfg.speed*1999/result.Re)
+      const speeds=Array.from(new Set([cfg.speed,...[.2,.35,.5,.7,.85,1.2,1.5,2,3,4].map(f=>Math.max(.00001,Math.min(limit,cfg.speed*f)))])).sort((a,b)=>a-b)
+      study={sweep:speeds.map(v=>runCase(12,v)),grids:[12,20,32].map(n=>[n,...runCase(n,cfg.speed)])}
+    }
+    const {sweep,grids}=study
+    $('refine').innerHTML=table(['Mesh','Outlet °C','Change K','Heat W','Δp Pa','Δp error %'],
+      grids.map(([n,v,re,t,p,dp,pump,err],i)=>[4*n+' × '+n+'²',fmt(t),i?fmt(t-grids[i-1][3]):'—',fmt(p),fmt(dp),fmt(err)]))
+    const valid=['limitT','limitP'].every(id=>$(id).value!==''&&Number.isFinite(num(id)))
+    const best=valid?sweep.findIndex(row=>row[2]<=num('limitT')&&row[4]<=num('limitP')):-1
+    $('optimum').textContent=!valid?'Enter both limits.':best<0?'No sampled speed meets both limits.':
+      'Lowest hydraulic power among feasible samples · '+fmt(sweep[best][0])+' m/s at '+fmt(sweep[best][5])+' mW. Verify on the fine mesh.'
+    $('sweep').innerHTML=table(['Speed m/s','Re','Outlet °C','Heat W','Δp Pa','Pump mW'],
+      sweep.map(([v,...row],i)=>['<button data-index="'+i+'">'+fmt(v)+'</button>',...row.slice(0,5).map(fmt)]))
+    $('sweep').querySelectorAll('button').forEach((btn,i)=>{
+      if(i===best)btn.closest('tr').className='chosen'
+      btn.onclick=()=>{
+        if(dirty){$('optimum').textContent='Solve the edited inputs before applying a speed.';return}
+        $('fspeed').value=sweep[i][0]
+        run()
+      }
+    })
+  }
+  $('search').onclick=design
+  $('limitT').oninput=$('limitP').oninput=design
+  $('sweepCSV').onclick=()=>csv('design','velocity_m_s,Re,outlet_C,heat_W,pressure_Pa,pump_mW,pressure_error_pct',study.sweep)
+  function recover(){
+    const c={hot:result.outlet,cold:num('cold'),Ch:result.C*cfg.count,Cc:num('mass2')*num('cp2'),
+      U:num('U'),area:num('area'),counter:$('layoutHX').selectedIndex===0}
+    $('supply').textContent='Channel supply at '+fmt(c.hot)+' °C · Heat capacity rate '+fmt(c.Ch)+' W/K. The second stream has its own mass flow and specific heat.'
+    const valid=Array.from($('hxInputs').querySelectorAll('input')).every(el=>el.checkValidity())
+    $('hxStatus').textContent=!valid?'Check the exchanger input ranges.':c.hot<=c.cold?'Set the cold inlet below the channel outlet.':''
+    $('hxResults').hidden=!!$('hxStatus').textContent
+    if($('hxResults').hidden){hx=null;return}
+    const cases=[true,false].map(counter=>{
+      const config={...c,counter}
+      return {...exchanger(config),required:size(config,num('target'))}
+    })
+    hx={config:c,target:num('target'),cases}
+    const r=cases[c.counter?0:1]
+    $('hxNumbers').innerHTML=stat('Recovered heat',r.duty,'W')+stat('Effectiveness',100*r.effectiveness,'%')+
+      stat('Hot outlet',r.ho,'°C')+stat('Cold outlet',r.co,'°C')+stat('Transfer units',r.ntu)
+    $('hxCompare').innerHTML=table(['Arrangement','Hot out °C','Cold out °C','Duty W','Required m²'],
+      cases.map((v,i)=>[i?'Parallel':'Counterflow',fmt(v.ho),fmt(v.co),fmt(v.duty),v.required===null?'—':fmt(v.required)]))
+    $('hxLegend').innerHTML='<span style="color:#ffac65">Hot →</span> &nbsp; <span style="color:#55dcf9">Cold '+(c.counter?'←':'→')+'</span>'
+    const {ctx,w,h}=canvas('hxPlot')
+    const X=x=>48+(w-74)*x,Y=t=>h-29-(h-52)*(t-c.cold)/(c.hot-c.cold)
+    ctx.textAlign='right'
+    for(let j=0;j<=4;j++){
+      const t=c.cold+j*(c.hot-c.cold)/4
+      line(ctx,[48,Y(t)],[w-26,Y(t)],'#324659')
+      ctx.fillText(t.toFixed(1),42,Y(t)+4)
+    }
+    ctx.textAlign='center'
+    for(let i=0;i<=4;i++)ctx.fillText(i*25+'%',X(i/4),h-7)
+    for(let i=1;i<=100;i++)for(const j of [1,2])
+      line(ctx,[X((i-1)/100),Y(r.profiles[i-1][j])],[X(i/100),Y(r.profiles[i][j])],j===1?'#ffac65':'#55dcf9',2.5)
+  }
+  $('hxInputs').oninput=recover
+  $('hxCSV').onclick=()=>csv('exchanger','area_fraction,hot_C,cold_C',hx.cases[hx.config.counter?0:1].profiles)
+  function show(){
+    if(!visible||!result)return
+    $('fbadge').textContent=cfg.name+' · '+fmt(cfg.speed)+' m/s · '+cfg.steps+' × '+cfg.n+'²'
+    $('ftitle').textContent=['Channel flow','Cooling design','Heat recovery'][page]
+    $('fmetrics').innerHTML=stat('Reynolds number',result.Re)+stat('Pressure drop',result.pressure,'Pa')+
+      stat('Bulk outlet',result.outlet,'°C')+stat('Heat to fluid',result.power*cfg.count,'W')
+    document.querySelectorAll('.fpane').forEach((el,i)=>el.hidden=i!==page)
+    document.querySelectorAll('#ftabs button').forEach((el,i)=>el.classList.toggle('active',i===page))
+    if(page===0)renderChannel()
+    else{
+      cancelAnimationFrame(frame)
+      if(page===1)design()
+      else recover()
+    }
+  }
+  document.querySelectorAll('#ftabs button').forEach((btn,i)=>btn.onclick=()=>{page=i;show()})
+  const saveSolid=$('save').onclick
+  $('save').onclick=()=>{
+    if(!visible)return saveSolid()
+    const {T,vel,...summary}=result
+    download('flow-run.json',JSON.stringify({configSI:cfg,summary,study,hx},null,2),'application/json')
+  }
+  window.addEventListener('resize',show)
+  return on=>{
+    visible=on
+    if(!on)return cancelAnimationFrame(frame)
+    updateSource()
+    if(!result)run()
+    else show()
+  }
+})()
+function switchFlow(on){flowUI(on)}
+</script><script>// Optional local PyTorch backend. Offline mode never sends the user's settings.
+const deepUI=(()=>{
+  const runPath='/api/runs'
+  const terminal=['complete','cancelled','error']
+  const fields=['L','k','rho','cp','wall','rise','power','shape','duration']
+  const fmt=x=>Number(x).toPrecision(4)
+  let key='',state,visible=false,connected=false,poll,requestID=0,cache
+  for(const [id,label,v,min,max] of [
+    ['depth','Hidden layers',3,2,6],['units','Layer width',32,8,128],
+    ['points','Batch points',256,32,4096],['seed','Seed',42,0,2147483647],
+    ['adam','Adam steps',200,1,5000],['lbfgs','L-BFGS steps',30,0,300]
+  ]){
+    input(['adam','lbfgs'].includes(id)?'optFields':'netFields',id,label,v,min,max)
+    $(id).step='1'
+  }
+  function setup(){
+    const heat=$('problem').value==='heat'
+    $('nuLabel').hidden=$('nu').disabled=heat
+    $('deepSetup').textContent=heat?
+      'Uses the last solved Simulator settings. '+c.material+' · '+c.L.map(l=>+(l*1000).toFixed(2)).join(' × ')+' mm · '+c.duration+' s · '+c.shape:
+      'Periodic ABC vortex on [0, 2π]³, t = 0–1. This benchmark runs separately from the Fluids duct.'
+    if(!state)$('deepMethod').textContent=heat?
+      'Predict temperature directly from x, y, z and time with hard initial and wall conditions.':
+      'Train velocity and pressure with three momentum equations, incompressibility and periodic boundaries.'
+  }
+  $('problem').onchange=setup
+  async function api(path,body){
+    const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+    const data=await response.json()
+    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail))
+    return data
+  }
+  const notice=e=>$('deepInfo').textContent=e.message||String(e)
+  const url=()=>runPath+'/'+key
+  function paint(id,values,low,high){
+    const {ctx,w,h}=canvas(id),n=cache.n
+    values.forEach((v,i)=>{
+      ctx.fillStyle='rgb('+rgb((v-low)/(high-low||1)).map(Math.round).join(',')+')'
+      ctx.fillRect(i%n*w/n,(n-1-Math.floor(i/n))*h/n,w/n+.5,h/n+.5)
+    })
+  }
+  function maps(){
+    if(!cache||!visible)return
+    const index=num('component')
+    const a=cache.predicted.map(v=>v[index]),b=cache.exact.map(v=>v[index])
+    const err=a.map((v,i)=>Math.abs(v-b[i])),lo=Math.min(...a,...b),hi=Math.max(...a,...b)
+    paint('predMap',a,lo,hi)
+    paint('exactMap',b,lo,hi)
+    paint('errMap',err,0,Math.max(...err))
+    $('deepRange').textContent='Blue → red · Shared field range '+fmt(lo)+' to '+fmt(hi)+' · Error range 0 to '+fmt(Math.max(...err))
+  }
+  async function slice(){
+    if(!key||!visible||!state?.saved_step)return
+    const req=++requestID,t=num('timeDeep')/100,z=num('zDeep')/100
+    const heat=state.config.problem==='heat',s=state.config.solid
+    $('deepT').textContent=heat?fmt(t*s.duration)+' s':fmt(t)
+    $('deepZ').textContent=heat?fmt(z*s.L[2]*1000)+' mm':fmt(z*2*Math.PI)
+    try{
+      const data=await api(url()+'/section?time='+t+'&z='+z)
+      if(req!==requestID)return
+      cache=data
+      maps()
+    }catch(e){notice(e)}
+  }
+  $('zDeep').onchange=$('timeDeep').onchange=slice
+  $('component').onchange=()=>{metrics();maps()}
+  function metrics(){
+    const m=state.metrics,i=num('component')
+    const data=[['Parameters',state.parameters],['Time',state.elapsed+' s'],
+      ['Last step loss',fmt(state.history.at(-1))],['Held-out RMSE',m?fmt(m.rmse[i])+(state.config.problem==='heat'?' K':''):'—']]
+    $('deepMetrics').innerHTML=data.map(([name,val])=>'<div><small>'+name+'</small><b>'+val+'</b></div>').join('')
+    $('deepResidual').textContent=m?'Held-out residual RMS · '+(state.config.problem==='heat'?'heat':'x, y, z momentum and divergence')+' · '+m.equation_rms.map(fmt).join(' / '):'Evaluating at the next checkpoint.'
+  }
+  function chart(){
+    if(visible&&state?.history?.length>1)
+      plot('deepLoss',state.history.map(x=>Math.log10(Math.max(x,1e-30))),state.history.length-1,'',
+        state.history.length>state.config.adam?state.config.adam:null)
+  }
+  function display(){
+    if(visible)$("save").hidden=false
+    const cfg=state.config,heat=cfg.problem==='heat',s=cfg.solid
+    const done=terminal.includes(state.phase)
+    $('trainTitle').textContent=(heat?'Heat conduction':'Navier–Stokes')+' · '+state.phase
+    $('deepMethod').textContent=cfg.depth+' layers × '+cfg.width+' units · '+cfg.points+' collocation points · '+
+      (state.device||cfg.device).toUpperCase()+' · '+(heat?s.L.map(l=>+(l*1000).toFixed(2)).join(' × ')+' mm · '+s.shape+' · '+s.duration+' s':'Periodic ABC vortex · ν = '+cfg.viscosity)
+    $('progress').max=cfg.adam+cfg.lbfgs
+    $('progress').value=state.step
+    $('stepLabel').textContent='Step '+state.step+' of '+(cfg.adam+cfg.lbfgs)+(state.saved_step?' · Checkpoint '+state.saved_step:'')
+    $('deepStart').disabled=!connected||!done
+    $('deepStop').hidden=done
+    $('runList').disabled=!done
+    $('deepMetrics').hidden=$('trainChart').hidden=!state.history?.length
+    $('weights').hidden=!state.saved_step
+    $('weights').href=url()+'/weights'
+    $('compare').hidden=!state.saved_step
+    if(state.history?.length){metrics();chart()}
+    if(state.error)notice(state.error)
+  }
+  async function refresh(){
+    const selected=key
+    clearTimeout(poll)
+    try{
+      const data=await api(url())
+      if(selected!==key)return
+      const changed=data.saved_step!==state?.saved_step
+      if(!state){
+        const labels=data.config.problem==='heat'?['Temperature · °C']:['Velocity x','Velocity y','Velocity z','Pressure']
+        $('component').replaceChildren(...labels.map((v,i)=>new Option(v,i)))
+      }
+      state=data
+      display()
+      if(changed||!cache&&state.saved_step)await slice()
+      if(selected===key&&visible&&!terminal.includes(state.phase))poll=setTimeout(refresh,650)
+    }catch(e){notice(e);$('deepStart').disabled=false}
+  }
+  function select(id){
+    key=id
+    cache=state=null
+    $('deepStart').disabled=true
+    $('compare').hidden=$('trainChart').hidden=$('deepMetrics').hidden=$('weights').hidden=true
+    requestID++
+    $('runList').value=id
+    $('deepInfo').textContent=id.startsWith('demo-')?'Viewing a saved CPU example. Train to apply the settings above.':''
+    refresh()
+  }
+  $('runList').onchange=()=>select($('runList').value)
+  $('deepForm').onsubmit=async e=>{
+    e.preventDefault()
+    $('deepStart').disabled=true
+    try{
+      const data=await api(runPath,{problem:$('problem').value,solid:Object.fromEntries(fields.map(f=>[f,c[f]])),
+        viscosity:$('nu').disabled ? .1 : num('nu'),device:$('compute').value,seed:num('seed'),
+        width:num('units'),depth:num('depth'),points:num('points'),adam:num('adam'),lbfgs:num('lbfgs')})
+      $('runList').replaceChildren(new Option($('problem').value+' · '+data.id.slice(0,8),data.id),...
+        Array.from($('runList').options).filter(o=>o.value))
+      select(data.id)
+    }catch(e){notice(e);$('deepStart').disabled=false}
+  }
+  $('deepStop').onclick=()=>api(url()+'/cancel',{}).catch(notice)
+  const save=$('save').onclick
+  $('save').onclick=()=>visible?state&&download('pinn-'+key+'.json',JSON.stringify(state,null,2),'application/json'):save()
+  window.addEventListener('resize',()=>{chart();maps()})
+  return async on=>{
+    visible=on
+    $('deepForm').hidden=$('deepPage').hidden=!on
+    $('save').hidden=on&&!state
+    clearTimeout(poll)
+    if(!on)return
+    setup()
+    try{
+      if(location.protocol==='file:')throw Error('Offline mode · Start FastAPI to train.')
+      const device=await api('/api/device')
+      connected=true
+      $('deepOffline').hidden=true
+      $('runtime').textContent='PyTorch '+device.torch+' · '+device.devices.join(' / ').toUpperCase()
+      if($('compute').options.length===1)device.devices.forEach(d=>$('compute').add(new Option(d.toUpperCase(),d)))
+      const list=await api(runPath)
+      $('deepStart').disabled=false
+      if(list.length){
+        $('runList').replaceChildren(...list.reverse().map(r=>new Option(r.problem+' · '+(r.id.startsWith('demo-')?'CPU example':r.id.slice(0,8)),r.id)))
+        select(list.find(r=>!terminal.includes(r.phase))?.id||list.find(r=>r.id===key)?.id||list.find(r=>!r.id.startsWith('demo-'))?.id||list.find(r=>r.id==='demo-heat')?.id||list[0].id)
+      }
+    }catch(e){connected=false;$('deepStart').disabled=true;$('deepOffline').hidden=false;notice(e)}
+  }
+})()
+if(location.hash==='#deep')$('deepTab').click()
+</script></body></html>

@@ -2,12 +2,13 @@
 
 **Physics-informed simulation of heat transfer and fluid flow**
 
-How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux 3D PINN connects those questions in an offline JavaScript simulator.
+How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux connects those questions in a browser simulator. An optional PyTorch and FastAPI service trains deep networks on the transient heat equation and incompressible Navier–Stokes equations.
 
 ![Channel flow showing the temperature field in a heated water duct](docs/channel.png)
 
 | Experiment | Method | What to inspect |
 |---|---|---|
+| Deep PINN | PyTorch autograd, Adam and L-BFGS | Predicted and exact temperature, velocity and pressure fields |
 | Transient solid | Modal physics-informed neural network (PINN) | Temperature, heat flux and power balance |
 | Inverse conduction | Bounded least squares | Conductivity from a sensor time series |
 | Channel flow | Physics-informed velocity network and finite-volume energy solver | Pressure drop, temperature and pumping power |
@@ -15,11 +16,59 @@ How much heat leaves a solid, how much water flow is needed to carry it away, an
 
 **[Research report](REPORT.md)** · [Solid benchmarks](benchmark.csv) · [Sensor study](inverse-study.csv) · [Channel study](channel-study.csv) · [Exchanger study](exchanger-study.csv)
 
-## Run locally
+## Train a deep PINN
+
+![Neural prediction, analytical reference and error](docs/deep.png)
+
+Use Python 3.12 in the extracted repository. On macOS or Linux, run `bash start.command` or use these commands.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\Activate.ps1` in PowerShell for the first two steps. Open [Deep PINN](http://127.0.0.1:8000/#deep) after startup. Use one Uvicorn worker. Stop with Ctrl+C.
+
+1. Select a saved CPU example in the run menu. Compare the predicted XY section against the exact solution. Move the time and depth sliders. The two fields share a colour scale. The error panel has its own range.
+2. To train, select a problem on the left. Heat uses the last **Train & simulate** settings from Simulator. The flow example is a separate periodic incompressible vortex with adjustable viscosity. It does not change the rectangular duct calculation under Fluids.
+3. Set hidden layers, layer width, collocation points per batch, seed, optimizer steps and device. Auto prefers an available accelerator. Select CPU if your hardware lacks higher-order gradient support. CUDA requires a compatible PyTorch installation and driver. Apple Silicon uses MPS where supported.
+4. Press **Train network**. The chart shows the pre-update objective for each attempted step. The summary and comparison maps use the latest saved checkpoint. **Stop training** cancels the active run. The last saved weights remain available during that session.
+5. **Download PyTorch weights** saves a portable .pt file with the network state, input configuration, step and validation metrics. **Export run** saves JSON with settings, loss history and metrics. Completed runs persist in `runs/<id>/` on the server. Keep this directory private and back it up separately. Checkpoints support inference, not optimizer-state resumption.
+
+The local service runs one training job at a time. Only start it on loopback. It has no user accounts or cloud storage. Training requires the Python server. A static site or the standalone HTML can still run the original four labs.
+
+### Python API and reproduction
+
+Open [interactive API documentation](http://127.0.0.1:8000/docs) with the service running. POST a JSON configuration to `/api/runs`, then poll `/api/runs/{id}`. For example, use `{"problem":"flow","device":"cpu","adam":200,"lbfgs":30}`. GET `/api/runs/{id}/section?time=1&z=0.5` for a 41 × 41 grid in increasing y then x order. Time and depth use fractions from 0 to 1. The final axis contains temperature in °C or dimensionless u, v, w and p. GET `/api/runs/{id}/weights` to download the checkpoint.
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q backend
+python -m backend.benchmark
+```
+
+The benchmark regenerates both CPU examples in `examples/`. Rebuild the portable HTML with `node build.js` after changing the web source. To evaluate a trusted checkpoint from the project root, supply rows of normalized x, y, z and time.
+
+```python
+import torch
+from backend.train import restore
+model = restore("examples/heat/weights.pt")
+with torch.no_grad():
+    print(model.physical(torch.tensor([[0.4, 0.4, 0.4, 0.45]])))
+```
+
+- `backend/models.py` defines the networks, analytical references and autograd residuals.
+- `backend/train.py` handles training, independent evaluation, checkpoints and inference.
+- `backend/api.py` serves the application, runs and checkpoint downloads.
+- `deep.js` handles device selection, monitoring and field comparisons.
+
+## Run the offline simulator
 
 Download the repository as a ZIP, extract it and open **EigenFlux-3D-PINN.html**. Alternatively, use the source files as described below.
 
-Open **index.html** in a current desktop browser. The simulator trains on launch. It works offline with no server, Python installation or package downloads. Keep the HTML, CSS and five browser scripts together. The separate EigenFlux-3D-PINN.html build combines these files for sharing.
+Open **index.html** in a current desktop browser. The simulator trains on launch. It works offline with no server, Python installation or package downloads. Keep the HTML, CSS and six browser scripts together. The separate EigenFlux-3D-PINN.html build combines these files for sharing.
 
 ## Demonstration
 

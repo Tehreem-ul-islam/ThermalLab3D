@@ -55,7 +55,7 @@ function run(){
   draw()
 }
 function draw(){
-  if(tab===3)return
+  if(tab>=3)return
   const P=point(),t=seconds(),F=Thermal.field(c,model.net,t),v=F(...P)
   const metric=(name,x,unit)=>`<div><small>${name}</small><b>${x} <small>${unit}</small></b></div>`
   $('metrics').innerHTML=metric('Probe temperature',v.T.toFixed(2),'°C')+
@@ -96,12 +96,13 @@ $('settings').onreset=()=>setTimeout(run,0)
 document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>{
   stop()
   tab=i
-  for(const id of ["settings","solidPage"])$(id).hidden=i===3
+  for(const id of ["settings","solidPage"])$(id).hidden=i>=3
   for(const id of ["flowForm","flowPage"])$(id).hidden=i!==3
   document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',i===j))
   document.querySelectorAll('article').forEach((el,j)=>el.hidden=i!==j)
   switchFlow(i===3)
-  if(i===3)return
+  deepUI(i===4)
+  if(i>=3)return
   $('title').textContent=['Solid temperature','Model validation','Inverse heat conduction'][i]
   draw()
 })

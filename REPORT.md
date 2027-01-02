@@ -221,3 +221,50 @@ Using the standard duct mesh, cold inlet 10 °C, cold mass flow 0.015 kg/s, cold
 | Parallel | 17.891 | 15.213 | 326.87 | Unreachable |
 
 Recovered heat can exceed jacket heat because the downstream exchanger also cools the stream below its original 20 °C inlet. Its cold supply enters at 10 °C. The exchanger-study.csv file compares six areas in each arrangement. This ideal model omits fouling dynamics, pressure losses in the exchanger and detailed plate geometry. All fluid results are simulations.
+
+## Direct space-time PINNs in PyTorch
+
+The Deep PINN tab adds two independent experiments. Both take normalized space-time coordinates (X, Y, Z, τ) in the unit hypercube. A multilayer tanh network and differentiable trial functions let PyTorch compute derivatives in all four coordinates. The original JavaScript calculations remain available for comparison. The measurements earlier in this report refer to those original methods.
+
+### Transient heat equation
+
+Let S = max(1 K, initial rise A, duration D times source scale Q₀ divided by ρcₚ). Predict normalized excess temperature θ = (T − Tw)/S. Each normalized coordinate maps to the corresponding physical axis length Lᵢ. Let B be the product of sin(πXᵢ). The network represents a correction with explicit position and time dependence.
+
+```
+θ = B [A/S + τ N(cos(πX), cos(πY), cos(πZ), 2τ−1)]
+r = θ_τ − D/(ρcₚ) [k Σᵢ θ_XᵢXᵢ / Lᵢ² + Q/S]
+loss = mean(r²)
+```
+
+The sine product and time factor enforce the prescribed six walls and initial field. The network learns the full transient correction. The training residual contains no exact modal amplitudes. Sine, off-centre and focused heating use the original source profiles. After training the evaluation code uses the exact finite sine expansion to compute temperature error in kelvins. Strongly disparate scales, long durations and narrow thermal layers may require more samples or a different normalization.
+
+### Incompressible 3D Navier–Stokes benchmark
+
+An unforced dimensionless fluid occupies a periodic cube with edge 2π over 0 ≤ t ≤ 1. Density is one. Each coordinate uses sine and cosine features for periodicity. Position derivatives include the 1/(2π) change of variables. Three velocity outputs and one pressure output start at the ABC vortex initial field and add t times four network corrections.
+
+```
+u₀ = (sin z + cos y, sin x + cos z, sin y + cos x)
+p₀ = (3 − |u₀|²)/2
+rᵢ = ∂uᵢ/∂t + u · ∇uᵢ + ∂p/∂xᵢ − ν∇²uᵢ
+rdiv = ∇ · u
+loss = mean over points and the four residuals of r² + mean(p(0,0,0,t)²)
+```
+
+The pressure condition fixes a time-dependent additive constant. The manufactured benchmark is an exact unforced solution. Its velocity has curl equal to itself and Laplacian equal to its negative, so the nonlinear term becomes the gradient of kinetic energy and cancels the pressure gradient. For validation use u = u₀ exp(−νt) and p = p₀ exp(−2νt). Only the initial fields enter the trial function. The network receives no later solution labels. Momentum and divergence are enforced softly, so finite training leaves residuals. This experiment concerns periodic vortex decay, separate from fully developed flow with solid duct walls.
+
+### Optimization and validation
+
+Both examples use three hidden layers of width 32, 1,024 collocation points per batch, seed 42, 800 Adam steps at 0.003 and 150 L-BFGS steps with strong Wolfe line search and history size 20. Adam draws fresh random space-time points every ten steps. L-BFGS keeps one batch fixed to make repeated loss and gradient evaluations consistent. A step is an optimizer call, which may evaluate several candidate points during line search.
+
+Each checkpoint stores CPU tensors and separate per-output errors for 512 fixed, independently drawn points. The training objective excludes analytical target values. Temperature RMSE uses physical units. Flow RMSE and all residuals are dimensionless. The two loss scales cannot be compared directly. Training times and outputs can vary by hardware and package version. These small example runs demonstrate the pipeline and do not establish physical accuracy.
+
+### Measured deep network examples
+
+The bundled CPU examples were trained with Python 3.12 and PyTorch 2.16.0. The default off-centre steel block uses the same physical inputs as the earlier solid example. The vortex uses ν = 0.1.
+
+| Checkpoint | Parameters | Held-out RMSE on 512 space-time samples |
+|---|---:|---|
+| Heat | 2,305 | Temperature 0.07961 K |
+| Periodic vortex | 2,500 | u 0.01035, v 0.01146, w 0.01051, p 0.05621 |
+
+The heat equation residual RMS was 0.01766 after normalization. The flow momentum residual RMS values were 0.02165, 0.02360 and 0.02358. The divergence RMS was 0.02146. Incompressibility is approximate. The temperature metric here spans the entire time interval. The modal solver's earlier table measures a single endpoint on a spatial grid, so those errors cannot be compared directly. The downloadable examples use a larger training budget than the quick settings initially shown in the form.

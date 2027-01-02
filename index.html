@@ -3,7 +3,7 @@
 <title>EigenFlux 3D PINN</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><strong><svg width="31" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9 16 2 30 9 16 16Z M2 16 16 23 30 16 M2 23 16 30 30 23"/></svg>EigenFlux <em>3D PINN</em></strong>
-<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button></nav>
+<nav><button class="active">Simulator</button><button>Validation</button><button>Inverse lab</button><button id="flowTab">Fluids</button><button id="deepTab">Deep PINN</button></nav>
 <button id="save">↓ &nbsp; Export run</button></header>
 <main>
 <form id="settings">
@@ -111,5 +111,48 @@
 <p>Required area uses the target hot outlet. A dash means the target is unreachable with finite area. The channel feeds this separate exchanger in one direction, with no recirculation.</p></div></div>
 </div>
 </section>
+<form id="deepForm" hidden>
+<h2>Training setup</h2>
+<h3>01 &nbsp; Physical system</h3>
+<label>Equation<select id="problem"><option value="heat">3D heat conduction</option><option value="flow">3D Navier–Stokes</option></select></label>
+<label id="nuLabel" hidden>Viscosity ν · dimensionless<input type="number" id="nu" min=".001" max="1" step="any" required value=".1"></label>
+<small id="deepSetup"></small>
+<h3>02 &nbsp; Tanh network</h3>
+<div class="pair" id="netFields"></div>
+<h3>03 &nbsp; Optimization</h3>
+<div class="pair" id="optFields"></div>
+<label>Compute device<select id="compute"><option value="auto">Auto</option></select></label>
+<button id="deepStart" class="primary" disabled>Train network</button>
+<button type="button" id="deepStop" hidden>Stop training</button>
+<p role="status" id="deepInfo"></p>
+</form>
+<section id="deepPage" hidden>
+<div class="row heading"><div><small class="eyebrow">PYTORCH · AUTOMATIC DIFFERENTIATION</small><h1>Deep PINN</h1></div>
+<select id="runList" aria-label="Select checkpoint"><option value="">New experiment</option></select></div>
+<div id="deepOffline" class="panel" hidden><h2>Start the local training server</h2>
+<p>Open a terminal in the extracted project folder. Install the dependencies once, then launch FastAPI. Use Python 3.11 or 3.12.</p>
+<pre>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000</pre>
+<a href="http://127.0.0.1:8000/#deep">Open the local training interface ↗</a></div>
+<div class="panel"><div class="row"><h2 id="trainTitle">Ready for a new experiment</h2><span id="runtime"></span></div>
+<p id="deepMethod"></p>
+<progress id="progress" max="1" value="0"></progress>
+<div class="row"><small id="stepLabel">Choose a model and press Train network.</small>
+<a id="weights" hidden>↓ Download PyTorch weights</a></div></div>
+<div class="metrics" id="deepMetrics" hidden></div>
+<div class="panel" id="compare" hidden>
+<div class="row"><h2>XY section</h2><select id="component" aria-label="Field component"></select></div>
+<div class="pair"><label>Time <output id="deepT"></output><input id="timeDeep" type="range" min="0" max="100" value="100"></label>
+<label>Depth <output id="deepZ"></output><input id="zDeep" type="range" min="0" max="100" value="50"></label></div>
+<div class="maps"><div>Network<canvas id="predMap"></canvas></div><div>Exact solution<canvas id="exactMap"></canvas></div><div>Absolute error<canvas id="errMap"></canvas></div></div>
+<small id="deepRange"></small></div>
+<div class="panel" id="trainChart" hidden><div class="row"><h2>Training loss · log₁₀</h2><small>Adam → L-BFGS</small></div>
+<canvas id="deepLoss"></canvas><small id="deepResidual"></small></div>
+<div class="panel"><h2>How to interpret the results</h2>
+<p>Each network learns from equation residuals. The analytical solution is reserved for evaluation on 512 independent space-time samples. Check each component and the error map before using a prediction. A small training loss alone cannot guarantee accuracy.</p>
+<p>Adam resamples every ten steps. L-BFGS uses one fixed batch. The latest weights are saved every 100 steps and at phase boundaries. Select a saved run to inspect it again after restarting the server.</p></div>
+</section>
 </main>
-<script src="physics.js"></script><script src="render.js"></script><script src="app.js"></script><script src="fluids.js"></script><script src="flow-ui.js"></script></body></html>
+<script src="physics.js"></script><script src="render.js"></script><script src="app.js"></script><script src="fluids.js"></script><script src="flow-ui.js"></script><script src="deep.js"></script></body></html>
