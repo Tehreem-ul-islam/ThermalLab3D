@@ -1,6 +1,6 @@
 # EigenFlux 3D PINN
 
-**Final-year project in heat transfer and scientific machine learning**
+**Physics-informed simulation of heat transfer and fluid flow**
 
 How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux 3D PINN connects those questions in an offline JavaScript simulator.
 
