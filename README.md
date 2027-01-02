@@ -2,13 +2,13 @@
 
 **Physics-informed simulation of heat transfer and fluid flow**
 
-How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux connects those questions in a browser simulator. An optional PyTorch and FastAPI service trains deep networks on the transient heat equation and incompressible Navier–Stokes equations.
+How much heat leaves a solid, how much water flow is needed to carry it away, and how much energy can a heat exchanger recover? EigenFlux connects those questions in a browser simulator. An optional TensorFlow/Keras and FastAPI service trains deep networks on the transient heat equation and incompressible Navier–Stokes equations.
 
 ![Channel flow showing the temperature field in a heated water duct](docs/channel.png)
 
 | Experiment | Method | What to inspect |
 |---|---|---|
-| Deep PINN | PyTorch autograd, Adam and L-BFGS | Predicted and exact temperature, velocity and pressure fields |
+| Deep PINN | TensorFlow GradientTape, Keras Adam and SciPy L-BFGS | Predicted and exact temperature, velocity and pressure fields |
 | Transient solid | Modal physics-informed neural network (PINN) | Temperature, heat flux and power balance |
 | Inverse conduction | Bounded least squares | Conductivity from a sensor time series |
 | Channel flow | Physics-informed velocity network and finite-volume energy solver | Pressure drop, temperature and pumping power |
@@ -16,7 +16,9 @@ How much heat leaves a solid, how much water flow is needed to carry it away, an
 
 **[Research report](REPORT.md)** · [Solid benchmarks](benchmark.csv) · [Sensor study](inverse-study.csv) · [Channel study](channel-study.csv) · [Exchanger study](exchanger-study.csv)
 
-## Train a deep PINN
+## Train a deep PINN with TensorFlow
+
+The Deep PINN workspace uses TensorFlow 2 and Keras 3. The model learns from differential equation residuals computed with nested gradient tapes. Select one of two ready-to-use checkpoints, [heat](examples/heat/model.keras) or [periodic flow](examples/flow/model.keras), or train on your own settings.
 
 ![Neural prediction, analytical reference and error](docs/deep.png)
 
@@ -33,9 +35,9 @@ On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\Activate.ps1` in Powe
 
 1. Select a saved CPU example in the run menu. Compare the predicted XY section against the exact solution. Move the time and depth sliders. The two fields share a colour scale. The error panel has its own range.
 2. To train, select a problem on the left. Heat uses the last **Train & simulate** settings from Simulator. The flow example is a separate periodic incompressible vortex with adjustable viscosity. It does not change the rectangular duct calculation under Fluids.
-3. Set hidden layers, layer width, collocation points per batch, seed, optimizer steps and device. Auto prefers an available accelerator. Select CPU if your hardware lacks higher-order gradient support. CUDA requires a compatible PyTorch installation and driver. Apple Silicon uses MPS where supported.
-4. Press **Train network**. The chart shows the pre-update objective for each attempted step. The summary and comparison maps use the latest saved checkpoint. **Stop training** cancels the active run. The last saved weights remain available during that session.
-5. **Download PyTorch weights** saves a portable .pt file with the network state, input configuration, step and validation metrics. **Export run** saves JSON with settings, loss history and metrics. Completed runs persist in `runs/<id>/` on the server. Keep this directory private and back it up separately. Checkpoints support inference, not optimizer-state resumption.
+3. Set hidden layers, layer width, collocation points per batch, seed, optimizer steps and device. Auto prefers an available accelerator. Select CPU if your hardware lacks higher-order gradient support. GPU is available only when TensorFlow detects a GPU. Check the devices shown on the right. A compatible accelerator runtime and driver are required. The standard macOS setup can use CPU.
+4. Press **Train network**. The chart shows Adam losses before each update and the losses of accepted L-BFGS steps. The latter optimizer may converge before the step limit. The summary and comparison maps use the latest saved checkpoint. **Stop training** cancels the active run. The last saved weights remain available during that session.
+5. **Download Keras model** saves a portable .keras file containing the architecture and trained weights. Coordinate features, hard constraints and output scaling are included. **Export run** saves JSON with settings, loss history and metrics. Completed runs persist in `runs/<id>/` on the server. Keep this directory private and back it up separately. The checkpoints support inference. Export the JSON separately to preserve experiment settings and metrics. Earlier checkpoints from other frameworks cannot be loaded as Keras models.
 
 The local service runs one training job at a time. Only start it on loopback. It has no user accounts or cloud storage. Training requires the Python server. A static site or the standalone HTML can still run the original four labs.
 
@@ -52,14 +54,18 @@ python -m backend.benchmark
 The benchmark regenerates both CPU examples in `examples/`. Rebuild the portable HTML with `node build.js` after changing the web source. To evaluate a trusted checkpoint from the project root, supply rows of normalized x, y, z and time.
 
 ```python
-import torch
-from backend.train import restore
-model = restore("examples/heat/weights.pt")
-with torch.no_grad():
-    print(model.physical(torch.tensor([[0.4, 0.4, 0.4, 0.45]])))
+import tensorflow as tf
+
+model = tf.keras.models.load_model("examples/heat/model.keras", compile=False)
+xyzt = tf.constant([[0.4, 0.4, 0.4, 0.45]], dtype=tf.float32)
+print(model(xyzt).numpy())  # temperature in °C at 48, 36, 32 mm and 27 s
+flow = tf.keras.models.load_model("examples/flow/model.keras", compile=False)
+print(flow(xyzt).numpy())   # dimensionless u, v, w, pressure
 ```
 
-- `backend/models.py` defines the networks, analytical references and autograd residuals.
+For heat, normalize coordinates by the block lengths and time by the simulated duration. For flow, divide each spatial coordinate by 2π and use time in [0, 1]. No custom layer registration or project imports are required to evaluate the models. Only load trusted model files.
+
+- `backend/models.py` defines the Keras networks, analytical references and derivative tapes.
 - `backend/train.py` handles training, independent evaluation, checkpoints and inference.
 - `backend/api.py` serves the application, runs and checkpoint downloads.
 - `deep.js` handles device selection, monitoring and field comparisons.

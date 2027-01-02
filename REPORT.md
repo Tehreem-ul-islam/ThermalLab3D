@@ -222,9 +222,9 @@ Using the standard duct mesh, cold inlet 10 °C, cold mass flow 0.015 kg/s, cold
 
 Recovered heat can exceed jacket heat because the downstream exchanger also cools the stream below its original 20 °C inlet. Its cold supply enters at 10 °C. The exchanger-study.csv file compares six areas in each arrangement. This ideal model omits fouling dynamics, pressure losses in the exchanger and detailed plate geometry. All fluid results are simulations.
 
-## Direct space-time PINNs in PyTorch
+## Direct space-time PINNs in TensorFlow and Keras
 
-The Deep PINN tab adds two independent experiments. Both take normalized space-time coordinates (X, Y, Z, τ) in the unit hypercube. A multilayer tanh network and differentiable trial functions let PyTorch compute derivatives in all four coordinates. The original JavaScript calculations remain available for comparison. The measurements earlier in this report refer to those original methods.
+The Deep PINN tab adds two independent experiments. Both take normalized space-time coordinates (X, Y, Z, τ) in the unit hypercube. A multilayer tanh network and differentiable trial functions let TensorFlow compute derivatives in all four coordinates. The original JavaScript calculations remain available for comparison. The measurements earlier in this report refer to those original methods.
 
 ### Transient heat equation
 
@@ -254,17 +254,19 @@ The pressure condition fixes a time-dependent additive constant. The manufacture
 
 ### Optimization and validation
 
-Both examples use three hidden layers of width 32, 1,024 collocation points per batch, seed 42, 800 Adam steps at 0.003 and 150 L-BFGS steps with strong Wolfe line search and history size 20. Adam draws fresh random space-time points every ten steps. L-BFGS keeps one batch fixed to make repeated loss and gradient evaluations consistent. A step is an optimizer call, which may evaluate several candidate points during line search.
+Both examples use three hidden layers of width 32, 1,024 collocation points per batch, seed 42, 800 Keras Adam steps at 0.003 and up to 150 L-BFGS iterations. Each hidden unit uses tanh activation. TensorFlow uses two nested GradientTape contexts to calculate first derivatives and diagonal spatial second derivatives. A third tape computes the gradient of the complete residual loss with respect to the Keras parameters. Training graphs use tf.function.
 
-Each checkpoint stores CPU tensors and separate per-output errors for 512 fixed, independently drawn points. The training objective excludes analytical target values. Temperature RMSE uses physical units. Flow RMSE and all residuals are dimensionless. The two loss scales cannot be compared directly. Training times and outputs can vary by hardware and package version. These small example runs demonstrate the pipeline and do not establish physical accuracy.
+Adam draws fresh random space-time points every ten steps. The SciPy L-BFGS-B implementation runs without parameter bounds, with history size 20. It uses the same TensorFlow loss and gradients on one fixed batch. The line search may evaluate several candidates per accepted iteration. The loss chart records pre-update values for Adam and accepted objective values for L-BFGS.
 
-### Measured deep network examples
+Each run stores a standalone Keras inference model and a JSON summary. The error metrics use 512 independent points drawn once and kept fixed for that run. Training excludes analytical target values. Temperature RMSE uses kelvins. Flow RMSE and all residuals are dimensionless. Training times and outputs can vary by hardware and package version. These example runs demonstrate the pipeline and do not establish physical accuracy.
 
-The bundled CPU examples were trained with Python 3.12 and PyTorch 2.16.0. The default off-centre steel block uses the same physical inputs as the earlier solid example. The vortex uses ν = 0.1.
+### Measured TensorFlow examples
 
-| Checkpoint | Parameters | Held-out RMSE on 512 space-time samples |
-|---|---:|---|
-| Heat | 2,305 | Temperature 0.07961 K |
-| Periodic vortex | 2,500 | u 0.01035, v 0.01146, w 0.01051, p 0.05621 |
+The bundled checkpoints were trained on CPU using Python 3.12 and TensorFlow 2.21.0. The heat example uses the default steel block and off-centre heating. The periodic vortex uses ν = 0.1.
 
-The heat equation residual RMS was 0.01766 after normalization. The flow momentum residual RMS values were 0.02165, 0.02360 and 0.02358. The divergence RMS was 0.02146. Incompressibility is approximate. The temperature metric here spans the entire time interval. The modal solver's earlier table measures a single endpoint on a spatial grid, so those errors cannot be compared directly. The downloadable examples use a larger training budget than the quick settings initially shown in the form.
+| Model | Parameters | Steps | Held-out RMSE |
+|---|---:|---:|---|
+| Temperature | 2,305 | 950 | 0.020907 K |
+| Vortex (u, v, w, p) | 2,500 | 950 | 0.0029489, 0.002367, 0.0026012, 0.013013 |
+
+The normalized heat residual RMS was 0.0046744. Flow residuals for x, y, z momentum and divergence respectively were 0.0082968, 0.007483, 0.0077891, 0.0043151. Incompressibility is approximate. The temperature metric spans the whole time interval. The modal solver's earlier table measures one endpoint on a spatial grid, so those errors cannot be compared directly. The bundled examples use a larger training budget than the quick settings initially shown in the form.

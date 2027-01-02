@@ -127,7 +127,7 @@
 <p role="status" id="deepInfo"></p>
 </form>
 <section id="deepPage" hidden>
-<div class="row heading"><div><small class="eyebrow">PYTORCH · AUTOMATIC DIFFERENTIATION</small><h1>Deep PINN</h1></div>
+<div class="row heading"><div><small class="eyebrow">TENSORFLOW / KERAS · AUTOMATIC DIFFERENTIATION</small><h1>Deep PINN</h1></div>
 <select id="runList" aria-label="Select checkpoint"><option value="">New experiment</option></select></div>
 <div id="deepOffline" class="panel" hidden><h2>Start the local training server</h2>
 <p>Open a terminal in the extracted project folder. Install the dependencies once, then launch FastAPI. Use Python 3.11 or 3.12.</p>
@@ -140,7 +140,7 @@ python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000</pre>
 <p id="deepMethod"></p>
 <progress id="progress" max="1" value="0"></progress>
 <div class="row"><small id="stepLabel">Choose a model and press Train network.</small>
-<a id="weights" hidden>↓ Download PyTorch weights</a></div></div>
+<a id="weights" hidden>↓ Download Keras model</a></div></div>
 <div class="metrics" id="deepMetrics" hidden></div>
 <div class="panel" id="compare" hidden>
 <div class="row"><h2>XY section</h2><select id="component" aria-label="Field component"></select></div>
@@ -151,8 +151,8 @@ python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000</pre>
 <div class="panel" id="trainChart" hidden><div class="row"><h2>Training loss · log₁₀</h2><small>Adam → L-BFGS</small></div>
 <canvas id="deepLoss"></canvas><small id="deepResidual"></small></div>
 <div class="panel"><h2>How to interpret the results</h2>
-<p>Each network learns from equation residuals. The analytical solution is reserved for evaluation on 512 independent space-time samples. Check each component and the error map before using a prediction. A small training loss alone cannot guarantee accuracy.</p>
-<p>Adam resamples every ten steps. L-BFGS uses one fixed batch. The latest weights are saved every 100 steps and at phase boundaries. Select a saved run to inspect it again after restarting the server.</p></div>
+<p>Each network learns from equation residuals. The exact time-dependent solution is reserved for evaluation on 512 independent space-time samples. Check each component and the error map before using a prediction. A small training loss alone cannot guarantee accuracy.</p>
+<p>Adam resamples every ten steps. L-BFGS uses one fixed batch. A standalone .keras model is saved every 100 steps and at phase boundaries. Select a saved run to inspect it again after restarting the server.</p></div>
 </section>
 </main>
 <script src="physics.js"></script><script src="render.js"></script><script src="app.js"></script><script src="fluids.js"></script><script src="flow-ui.js"></script><script src="deep.js"></script></body></html>

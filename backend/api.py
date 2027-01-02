@@ -3,10 +3,11 @@ import json
 import logging
 import os
 import threading
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
-import torch
+import tensorflow as tf
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -16,7 +17,8 @@ from .train import Stopped, restore, section, train
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = Path(os.environ.get("EIGENFLUX_RUNS", ROOT/"runs"))
-torch.set_num_threads(min(4, torch.get_num_threads()))
+tf.config.threading.set_intra_op_parallelism_threads(4)
+tf.config.threading.set_inter_op_parallelism_threads(2)
 app = FastAPI(title="EigenFlux 3D PINN")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 EXAMPLES = {"demo-heat": ROOT/"examples"/"heat", "demo-flow": ROOT/"examples"/"flow"}
@@ -42,7 +44,7 @@ def home():
 
 @app.get("/api/device")
 def hardware():
-    return {"devices": devices(), "torch": str(torch.__version__)}
+    return {"devices": devices(), "tensorflow": tf.__version__}
 
 
 def saved():
@@ -50,7 +52,7 @@ def saved():
     paths.update({p.parent.name: p.parent for p in sorted(RUNS.glob("*/result.json"),
                   key=lambda p: p.stat().st_mtime) if len(p.parent.name) == 32})
     return {key: json.loads((path/"result.json").read_text()) for key, path in paths.items()
-            if (path/"result.json").is_file() and (path/"weights.pt").is_file()}
+            if (path/"result.json").is_file() and (path/"model.keras").is_file()}
 
 
 @app.get("/api/runs")
@@ -99,7 +101,7 @@ def status(key: str):
         if key in jobs:
             return jobs[key]
         path = EXAMPLES.get(key, RUNS/key)/"result.json"
-        if path.is_file():
+        if path.is_file() and (path.parent/"model.keras").is_file():
             return json.loads(path.read_text())
     raise HTTPException(404, "Unknown run.")
 
@@ -116,15 +118,27 @@ def cancel(key: str):
 def checkpoint(key):
     if not status(key).get("saved_step"):
         raise HTTPException(409, "No checkpoint available yet.")
-    return EXAMPLES.get(key, RUNS/key)/"weights.pt"
+    path = EXAMPLES.get(key, RUNS/key)/"model.keras"
+    if not path.is_file():
+        raise HTTPException(404, "The Keras model file is missing.")
+    return path
 
 
 @app.get("/api/runs/{key}/weights")
 def weights(key: str):
     label = key if key in EXAMPLES else key[:8]
-    return FileResponse(checkpoint(key), filename=f"eigenflux-{label}.pt")
+    return FileResponse(checkpoint(key), filename=f"eigenflux-{label}.keras")
+
+
+@lru_cache(maxsize=3)
+def cached_model(path, modified_ns):
+    # Reuse models as the slice controls change. A new snapshot invalidates the key.
+    return restore(path)
 
 
 @app.get("/api/runs/{key}/section")
 def slice_xy(key: str, time: float = Query(1, ge=0, le=1), z: float = Query(.5, ge=0, le=1)):
-    return section(restore(checkpoint(key)), time, z)
+    path = checkpoint(key)
+    model = cached_model(path, path.stat().st_mtime_ns)
+    cfg = Config.model_validate(status(key)["config"])
+    return section(model, cfg, time, z)

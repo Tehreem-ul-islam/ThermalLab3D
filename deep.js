@@ -1,4 +1,4 @@
-// Optional local PyTorch backend. Offline mode never sends the user's settings.
+// Optional local TensorFlow backend. Offline mode never sends the user's settings.
 const deepUI=(()=>{
   const runPath='/api/runs'
   const terminal=['complete','cancelled','error']
@@ -84,8 +84,8 @@ const deepUI=(()=>{
     $('deepMethod').textContent=cfg.depth+' layers × '+cfg.width+' units · '+cfg.points+' collocation points · '+
       (state.device||cfg.device).toUpperCase()+' · '+(heat?s.L.map(l=>+(l*1000).toFixed(2)).join(' × ')+' mm · '+s.shape+' · '+s.duration+' s':'Periodic ABC vortex · ν = '+cfg.viscosity)
     $('progress').max=cfg.adam+cfg.lbfgs
-    $('progress').value=state.step
-    $('stepLabel').textContent='Step '+state.step+' of '+(cfg.adam+cfg.lbfgs)+(state.saved_step?' · Checkpoint '+state.saved_step:'')
+    $('progress').value=state.phase==='complete'?$('progress').max:state.step
+    $('stepLabel').textContent='Step '+state.step+' of '+(cfg.adam+cfg.lbfgs)+(state.step<cfg.adam+cfg.lbfgs&&state.phase==='complete'?' · converged early':'')+(state.saved_step?' · Checkpoint '+state.saved_step:'')
     $('deepStart').disabled=!connected||!done
     $('deepStop').hidden=done
     $('runList').disabled=!done
@@ -152,7 +152,7 @@ const deepUI=(()=>{
       const device=await api('/api/device')
       connected=true
       $('deepOffline').hidden=true
-      $('runtime').textContent='PyTorch '+device.torch+' · '+device.devices.join(' / ').toUpperCase()
+      $('runtime').textContent='TensorFlow '+device.tensorflow+' · '+device.devices.join(' / ').toUpperCase()
       if($('compute').options.length===1)device.devices.forEach(d=>$('compute').add(new Option(d.toUpperCase(),d)))
       const list=await api(runPath)
       $('deepStart').disabled=false

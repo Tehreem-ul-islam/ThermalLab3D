@@ -2,14 +2,15 @@
 import json
 from pathlib import Path
 
-import torch
+import tensorflow as tf
 
 from .models import Config
 from .train import train
 
 
 def main():
-    torch.set_num_threads(min(4, torch.get_num_threads()))
+    tf.config.threading.set_intra_op_parallelism_threads(4)
+    tf.config.threading.set_inter_op_parallelism_threads(2)
     for problem in ["heat", "flow"]:
         config = Config(problem=problem, device="cpu", adam=800, lbfgs=150, points=1024)
         directory = Path("examples")/problem

@@ -14,7 +14,7 @@ if [ ! -x .venv/bin/python ]; then
   echo "Install Python 3.12 or create a .venv before starting EigenFlux."
   exit 1
 fi
-if ! .venv/bin/python -c 'import torch, fastapi, uvicorn, numpy' 2>/dev/null; then
+if ! .venv/bin/python -c 'import tensorflow, scipy, fastapi, uvicorn, numpy' 2>/dev/null; then
   .venv/bin/python -m pip install -r requirements.txt
 fi
 echo "Open http://127.0.0.1:8000/#deep once the server starts. Press Ctrl+C to stop."
